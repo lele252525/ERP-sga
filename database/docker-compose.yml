@@ -1,0 +1,44 @@
+# PostgreSQL per sviluppo locale.
+# Avvio:   docker compose up -d
+# Stop:    docker compose down          (i dati restano nel volume)
+# Reset:   docker compose down -v       (cancella anche i dati)
+#
+# pgAdmin (opzionale): docker compose --profile tools up -d  ->  http://localhost:5050
+
+name: sga
+
+services:
+  postgres:
+    image: postgres:18
+    container_name: sga-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sga}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sga}
+      POSTGRES_DB: ${POSTGRES_DB:-sga_dev}
+      TZ: Europe/Rome
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - sga-pgdata:/var/lib/postgresql
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: sga-pgadmin
+    profiles: ["tools"]
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@sga.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+
+volumes:
+  sga-pgdata:

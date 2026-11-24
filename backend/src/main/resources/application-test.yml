@@ -1,0 +1,24 @@
+# =============================================================================
+# Ambiente TEST - collaudo / test di integrazione
+# =============================================================================
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/sga_test}
+    username: ${DB_USERNAME:sga}
+    password: ${DB_PASSWORD:sga}
+  flyway:
+    # Il database di test può essere azzerato liberamente
+    clean-disabled: false
+
+sga:
+  tenant:
+    default-tenant: ""
+  cors:
+    # Origini del frontend di collaudo, separate da virgola (es. https://sga-test.example.it)
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  sdi:
+    cartella-output: ./sdi-out/test
+
+logging:
+  level:
+    it.sga: INFO

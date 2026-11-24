@@ -1,0 +1,75 @@
+# =============================================================================
+# Configurazione comune a tutti gli ambienti.
+# Gli override per ambiente sono in application-<profilo>.yml
+# Profilo di default: dev   (in produzione: SPRING_PROFILES_ACTIVE=prod)
+# =============================================================================
+spring:
+  application:
+    name: sga-backend
+  profiles:
+    default: dev
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # lo schema lo gestisce SOLO Flyway
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Europe/Rome
+        timezone:
+          default_storage: NORMALIZE
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: always
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+# -----------------------------------------------------------------------------
+# Configurazioni applicative SGA
+# -----------------------------------------------------------------------------
+sga:
+  sicurezza:
+    # La sessione scade dopo questo tempo dal login, oppure prima se non viene usata per "inattivita-massima"
+    durata-massima-sessione: ${SGA_DURATA_SESSIONE:12h}
+    inattivita-massima: ${SGA_INATTIVITA_MASSIMA:2h}
+    # Dopo N password errate consecutive l'account si blocca per "durata-blocco"
+    max-tentativi-falliti: 5
+    durata-blocco: 15m
+    # Super-amministratore creato al primo avvio se non esiste nessun utente.
+    # Senza password ne viene generata una casuale e scritta UNA volta nel log.
+    amministratore-iniziale:
+      username: ${SGA_ADMIN_USERNAME:admin}
+      password: ${SGA_ADMIN_PASSWORD:}
+  tenant:
+    header: X-Tenant-ID
+    # Tenant usato se la richiesta non specifica l'header (solo per sviluppo; vuoto = obbligatorio)
+    default-tenant: ""
+  cors:
+    allowed-origins: http://localhost:5173
+  magazzino:
+    # Se false, uno scarico che porta la giacenza sotto zero viene rifiutato
+    consenti-giacenza-negativa: false
+  sdi:
+    # Canale di trasmissione allo SDI: "filesystem" salva l'XML su disco (sviluppo).
+    # In produzione sostituire con un intermediario accreditato (vedi SdiGateway).
+    canale: filesystem
+    cartella-output: ./sdi-out
+    # Codice fiscale / P.IVA del soggetto trasmittente (vuoto = P.IVA del tenant)
+    id-trasmittente: ""
