@@ -1,0 +1,359 @@
+:root {
+  /* Palette "tramonto": le sfumature del cielo dall'alto verso l'orizzonte, più la silhouette delle colline */
+  --tr-viola: #6a1bd9;
+  --tr-porpora: #9327e3;
+  --tr-magenta: #c443d9;
+  --tr-rosa: #ef6fb8;
+  --tr-corallo: #ff7f5c;
+  --tr-arancio: #ff8a1f;
+  --tr-oro: #ffbf1f;
+  --tr-rosso: #e2321b;
+  --tr-notte: #140a10;
+  --g-tramonto: linear-gradient(90deg, var(--tr-viola), var(--tr-porpora), var(--tr-magenta), var(--tr-rosa), var(--tr-corallo), var(--tr-arancio), var(--tr-oro), var(--tr-arancio), var(--tr-rosso));
+  --g-primario: linear-gradient(135deg, var(--tr-viola), #a52fd8);
+
+  --c-bg: #f8f5fb;
+  --c-surface: #ffffff;
+  --c-border: #e6dff0;
+  --c-text: #22172b;
+  --c-muted: #6e6178;
+  --c-primary: var(--tr-viola);
+  --c-primary-hover: #5814b8;
+  --c-primary-soft: #f1e8fd;
+  /* Il verde resta solo come colore semantico di "positivo" (incassata, consegnata, quadrato) */
+  --c-success: #12805c;
+  --c-success-soft: #e3f5ee;
+  --c-warning: #b84a00;
+  --c-warning-soft: #fff0e3;
+  --c-danger: #c4261a;
+  --c-danger-soft: #fdebe8;
+  /* Parte dal fondo del logo (versione scura) e scende verso la silhouette con un velo di viola */
+  --c-sidebar: linear-gradient(180deg, var(--tr-notte) 0%, #1e0b30 30%, #1b0a26 60%, var(--tr-notte) 100%);
+  --c-sidebar-text: #d4c6e6;
+  --c-head: #faf7fd;
+  --c-hover: #fbf5ff;
+  --radius: 8px;
+  --shadow: 0 1px 2px rgba(40, 16, 60, 0.06), 0 1px 3px rgba(40, 16, 60, 0.08);
+  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--c-text);
+  background: var(--c-bg);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+h1, h2, h3 { margin: 0; line-height: 1.25; }
+h1 { font-size: 1.45rem; }
+h2 { font-size: 1.1rem; }
+h3 { font-size: 0.95rem; }
+a { color: var(--c-primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ------------------------------------------------------------- layout */
+.app { display: flex; min-height: 100vh; }
+.sidebar {
+  width: 232px; flex-shrink: 0; background: var(--c-sidebar); color: var(--c-sidebar-text);
+  display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh;
+}
+.sidebar .brand { display: block; padding: 14px 12px 8px; text-decoration: none; }
+.sidebar .logo-sga { font-size: 1.6rem; margin-top: 4px; }
+.sidebar .logo-tagline { margin-top: 6px; font-size: 0.55rem; letter-spacing: 1.8px; }
+.sidebar .brand:hover { text-decoration: none; }
+
+/* ------------------------------------------------------------- logo "Sole a righe" */
+.logo { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.logo svg { display: block; }
+.logo-sga {
+  margin-top: 6px; font-family: 'Segoe UI Black', 'Arial Black', 'Helvetica Neue', system-ui, sans-serif;
+  font-weight: 900; font-size: 2.1rem; line-height: 1; letter-spacing: -0.5px;
+}
+.logo-tagline {
+  margin-top: 8px; font-size: 0.6rem; font-weight: 600; letter-spacing: 2.2px; text-transform: uppercase; white-space: nowrap;
+  display: flex; align-items: center; gap: 0;
+}
+/* Trattini ai lati del sottotitolo, come nel logo */
+.logo-tagline::before, .logo-tagline::after { content: ''; width: 12px; height: 1px; margin: 0 6px; background: currentColor; opacity: 0.45; }
+.logo-scuro .logo-sga { color: #fff; }
+.logo-scuro .logo-tagline { color: #cdbfd6; }
+.logo-tagline b { font-weight: 800; }
+.logo-scuro .logo-tagline b { color: var(--tr-oro); }
+.logo-chiaro .logo-sga { color: var(--tr-notte); }
+.logo-chiaro .logo-tagline { color: var(--c-muted); }
+.logo-chiaro .logo-tagline b { color: var(--tr-viola); }
+/* Menu compatto; se lo schermo è molto basso si scorre con la rotellina, senza barra di scorrimento visibile */
+/* Il menu scorre se le voci non stanno in altezza: barra sottile e trasparente, visibile solo passando il mouse */
+.sidebar nav { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 8px 10px; scrollbar-width: thin; scrollbar-color: transparent transparent; scrollbar-gutter: stable; }
+.sidebar nav:hover { scrollbar-color: rgba(239, 111, 184, 0.45) transparent; }
+.sidebar .nav-group { margin: 12px 10px 4px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; color: #f3a6d3; opacity: 0.75; }
+.sidebar nav a {
+  display: block; padding: 6px 12px; border-radius: 6px; color: var(--c-sidebar-text); margin-bottom: 2px; font-size: 0.98rem;
+}
+.sidebar nav a:hover { background: rgba(239, 111, 184, 0.12); color: #fff; text-decoration: none; }
+.sidebar nav a.active { background: linear-gradient(90deg, var(--tr-viola), var(--tr-magenta)); color: #fff; box-shadow: 0 2px 10px rgba(196, 67, 217, 0.35); }
+/* Orizzonte: la luce del sole sul bordo della silhouette, in fondo alla barra */
+.sidebar .footer { padding: 8px 20px; font-size: 0.75rem; color: var(--c-sidebar-text); border-top: 2px solid transparent; border-image: linear-gradient(90deg, transparent, var(--tr-arancio), var(--tr-oro), var(--tr-rosso), transparent) 1; }
+
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.topbar {
+  height: 56px; background: var(--c-surface);
+  display: flex; align-items: center; gap: 12px; padding: 0 24px; position: sticky; top: 0; z-index: 5;
+}
+/* Linea del tramonto: tutte le sfumature del cielo, dal viola all'oro al rosso dell'orizzonte */
+.topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--g-tramonto); }
+.topbar .spacer { flex: 1; }
+.topbar select { min-width: 220px; }
+.env-badge { background: linear-gradient(90deg, var(--tr-arancio), var(--tr-oro)); color: #4a1d00; font-weight: 700; font-size: 0.75rem; padding: 3px 10px; border-radius: 999px; letter-spacing: 0.5px; }
+.content { padding: 24px; max-width: 1400px; width: 100%; }
+
+/* Barra d'intestazione della dashboard: sobria, sul fondo scuro del marchio, con una linea sottile nei colori del logo */
+.barra-dashboard {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  margin-bottom: 18px; padding: 18px 22px 20px; border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+  background: linear-gradient(90deg, var(--tr-notte), #1e0b30); color: #fff;
+}
+.barra-dashboard::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+  background: linear-gradient(90deg, var(--tr-viola), var(--tr-magenta), var(--tr-arancio), var(--tr-oro));
+}
+.barra-dashboard h1 { font-size: 1.35rem; }
+.barra-dashboard p { margin: 4px 0 0; color: #cdbfd6; }
+.barra-dashboard .dettagli { text-align: right; font-size: 0.85rem; color: #cdbfd6; }
+.barra-dashboard .dettagli strong { display: block; color: #fff; font-size: 0.95rem; font-weight: 600; }
+
+.page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+.page-header p { margin: 4px 0 0; color: var(--c-muted); }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* ------------------------------------------------------------- card / griglie */
+.card { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; margin-bottom: 18px; }
+.card > h2 { margin-bottom: 12px; }
+.card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 12px; flex-wrap: wrap; }
+.grid { display: grid; gap: 16px; }
+.grid > * { min-width: 0; } /* evita che le tabelle allarghino la griglia oltre lo schermo */
+.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1000px) { .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  /* Su schermi stretti il menu diventa una barra orizzontale scorrevole */
+  .app { flex-direction: column; }
+  .sidebar { width: 100%; height: auto; position: static; }
+  /* Su schermi stretti il logo diventa orizzontale: marchio piccolo accanto alla scritta SGA */
+  .sidebar .brand { padding: 10px 16px; }
+  .sidebar .logo { flex-direction: row; gap: 10px; }
+  .sidebar .logo svg { width: 54px; height: auto; }
+  .sidebar .logo-sga { margin-top: 0; font-size: 1.5rem; }
+  .sidebar .logo-tagline, .sidebar .nav-group, .sidebar .footer { display: none; }
+  .sidebar nav { display: flex; overflow-x: auto; padding: 0 8px 8px; gap: 4px; }
+  .sidebar nav > div { display: flex; gap: 4px; }
+  .sidebar nav a { white-space: nowrap; margin: 0; }
+  .topbar { padding: 0 16px; }
+  .topbar select { min-width: 0; }
+  .content { padding: 16px; }
+}
+
+.kpi { background: var(--c-surface); border: 1px solid var(--c-border); border-top: 4px solid var(--kpi-colore, var(--tr-viola)); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+/* Ogni riquadro prende una fascia diversa del cielo */
+.kpi:nth-child(4n + 1) { --kpi-colore: var(--tr-viola); }
+.kpi:nth-child(4n + 2) { --kpi-colore: var(--tr-magenta); }
+.kpi:nth-child(4n + 3) { --kpi-colore: var(--tr-arancio); }
+.kpi:nth-child(4n + 4) { --kpi-colore: var(--tr-oro); }
+.kpi .label { color: var(--c-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; }
+.kpi .value { font-size: 1.5rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.kpi .hint { color: var(--c-muted); font-size: 0.8rem; margin-top: 2px; }
+
+/* ------------------------------------------------------------- tabelle */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--c-border); vertical-align: middle; }
+th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.4px; color: var(--c-muted); font-weight: 600; background: var(--c-head); white-space: nowrap; }
+tbody tr:hover { background: var(--c-hover); }
+tr.clickable { cursor: pointer; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.center, th.center { text-align: center; }
+tfoot td { font-weight: 700; background: var(--c-head); }
+td.muted, .muted { color: var(--c-muted); }
+td input, td select { width: 100%; }
+.empty { padding: 28px; text-align: center; color: var(--c-muted); }
+
+/* ------------------------------------------------------------- form */
+label.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--c-muted); font-weight: 500; }
+label.field.errato { color: var(--tr-rosso); }
+label.field.errato :is(input, select, textarea) { border-color: var(--tr-rosso); box-shadow: 0 0 0 3px rgba(226, 50, 27, 0.12); }
+.msg-campo { font-size: 0.75rem; font-weight: 400; color: var(--tr-rosso); }
+label.check { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--c-text); }
+input, select, textarea {
+  font: inherit; color: var(--c-text); padding: 7px 10px; border: 1px solid var(--c-border);
+  border-radius: 6px; background: #fff; min-width: 0;
+}
+input:focus, select:focus, textarea:focus { outline: 3px solid var(--c-primary-soft); border-color: var(--tr-porpora); }
+/* ------------------------------------------------------------- select */
+/* Freccia del gestionale al posto di quella di sistema (vale anche per i browser senza tendine personalizzabili) */
+select {
+  appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 32px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236a1bd9' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 14px;
+}
+select:hover:not(:disabled) { border-color: #cdb8e8; }
+select:disabled { cursor: not-allowed; background-color: #f5f2f8; }
+
+/* Tendina personalizzata (Chrome/Edge recenti): lista nello stile del gestionale invece di quella di Windows */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { background-image: none; padding-right: 10px; align-items: center; }
+  select::picker-icon {
+    content: ''; width: 14px; height: 14px; margin-left: auto; flex-shrink: 0; transition: rotate 0.15s ease;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236a1bd9' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+  }
+  select:open { border-color: var(--tr-porpora); outline: 3px solid var(--c-primary-soft); }
+  select:open::picker-icon { rotate: 180deg; }
+  select:disabled::picker-icon { opacity: 0.4; }
+  ::picker(select) {
+    margin-top: 4px; padding: 4px; min-width: anchor-size(width); max-height: 320px; overflow-y: auto;
+    background: #fff; border: 1px solid var(--c-border); border-radius: 8px;
+    box-shadow: 0 12px 32px rgba(40, 10, 60, 0.18);
+  }
+  option { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px; color: var(--c-text); cursor: pointer; white-space: nowrap; }
+  option:hover, option:focus-visible { background: var(--c-primary-soft); color: #5a14c2; outline: none; }
+  option:checked { font-weight: 600; color: #5a14c2; }
+  /* Spunta della voce selezionata: icona SVG invece del carattere ✓ */
+  option::checkmark {
+    order: 1; margin-left: auto; content: ''; width: 14px; height: 14px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236a1bd9' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") no-repeat center / contain;
+  }
+  option:disabled { color: var(--c-muted); cursor: default; }
+}
+
+input[type='number'] { text-align: right; }
+/* Segnaposto: suggerisce il formato o il valore applicato se il campo resta vuoto, senza sembrare un dato inserito */
+input::placeholder, textarea::placeholder { color: #b3a7bd; opacity: 1; }
+input[type='checkbox'] { width: auto; accent-color: var(--tr-viola); }
+input:disabled, select:disabled, textarea:disabled { background: #f5f2f8; color: var(--c-muted); }
+textarea { resize: vertical; min-height: 60px; }
+.filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; }
+.filters label.field { min-width: 150px; }
+.form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+/* ------------------------------------------------------------- bottoni */
+button, .btn {
+  font: inherit; font-weight: 500; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--c-border);
+  background: #fff; color: var(--c-text); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+button:hover { background: var(--c-hover); border-color: #d9c9ec; }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+button.primary { background: var(--g-primario); border-color: transparent; color: #fff; box-shadow: 0 2px 8px rgba(106, 27, 217, 0.25); }
+button.primary:hover { background: linear-gradient(135deg, var(--c-primary-hover), #8f22c4); border-color: transparent; }
+button.success { background: var(--c-success); border-color: var(--c-success); color: #fff; }
+button.success:hover { background: #0e6b4d; }
+button.danger { color: var(--c-danger); border-color: #f3c6bf; }
+button.danger:hover { background: var(--c-danger-soft); }
+button.link { border: none; background: none; color: var(--c-primary); padding: 2px 4px; }
+button.small { padding: 3px 8px; font-size: 0.8rem; }
+
+/* ------------------------------------------------------------- badge / alert */
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; background: #f1edf5; color: #5b4d66; white-space: nowrap; }
+/* Una sfumatura del tramonto per ogni colore (testo scurito per la leggibilità) */
+.badge.blue, .badge.viola { background: var(--c-primary-soft); color: #5a14c2; }
+.badge.magenta { background: #f9e6fb; color: #9318a6; }
+.badge.pink { background: #fde7f3; color: #b0186f; }
+.badge.orange { background: var(--c-warning-soft); color: var(--c-warning); }
+.badge.yellow { background: #fff5d1; color: #8a5800; }
+.badge.red { background: var(--c-danger-soft); color: var(--c-danger); }
+.badge.green { background: var(--c-success-soft); color: var(--c-success); }
+
+.alert { padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; white-space: pre-line; border-left-width: 4px !important; }
+.alert.error { background: var(--c-danger-soft); color: var(--c-danger); border: 1px solid #f5c4bc; border-left-color: var(--tr-rosso); }
+.alert.success { background: var(--c-success-soft); color: var(--c-success); border: 1px solid #b6e2cf; border-left-color: var(--c-success); }
+.alert.info { background: var(--c-primary-soft); color: #5a14c2; border: 1px solid #dcc8fa; border-left-color: var(--tr-viola); }
+.alert.warning { background: #fff4df; color: #8f4300; border: 1px solid #fbd9a4; border-left-color: var(--tr-arancio); }
+
+/* ------------------------------------------------------------- tabs */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--c-border); margin-bottom: 18px; flex-wrap: wrap; }
+.tabs button { border: none; border-radius: 0; background: none; padding: 9px 14px; color: var(--c-muted); }
+.tabs button:hover { background: none; color: var(--tr-porpora); }
+.tabs button.active {
+  color: var(--c-primary); font-weight: 600;
+  background: linear-gradient(90deg, var(--tr-viola), var(--tr-magenta), var(--tr-arancio)) bottom / 100% 3px no-repeat;
+}
+
+/* ------------------------------------------------------------- modal */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(28, 10, 30, 0.55); display: flex; align-items: flex-start; justify-content: center; padding: 5vh 16px; z-index: 50; overflow-y: auto; }
+.modal { background: #fff; border-radius: 10px; width: 100%; max-width: 760px; box-shadow: 0 20px 50px rgba(40, 10, 60, 0.3); overflow: hidden; }
+.modal::before { content: ''; display: block; height: 4px; background: var(--g-tramonto); }
+.modal.wide { max-width: 1100px; }
+.modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--c-border); }
+.modal-body { padding: 20px; }
+.modal-header button { border: none; font-size: 1.3rem; line-height: 1; padding: 2px 8px; }
+
+/* ------------------------------------------------------------- accesso (login e cambio password) */
+.accesso {
+  min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 32px 16px;
+  background: linear-gradient(180deg, var(--tr-notte) 0%, #1e0b30 55%, var(--tr-notte) 100%);
+}
+.accesso-card {
+  width: 100%; max-width: 400px; background: var(--c-surface); border-radius: 12px; padding: 28px 28px 24px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35); position: relative; overflow: hidden;
+}
+.accesso-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--g-tramonto); }
+.accesso-card h1 { font-size: 1.3rem; }
+.accesso-card > p { margin: 4px 0 18px; font-size: 0.85rem; }
+.accesso-invia { width: 100%; justify-content: center; margin-top: 20px; padding: 10px 14px; font-size: 0.95rem; }
+.accesso-ambiente { color: #cdbfd6; font-size: 0.75rem; letter-spacing: 1px; text-transform: uppercase; }
+.accesso-esci { text-align: center; margin-top: 12px; }
+.campo-password { position: relative; display: flex; }
+.campo-password input { flex: 1; padding-right: 38px; }
+.campo-password button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); color: var(--c-muted); padding: 6px; }
+.requisiti { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 4px; font-size: 0.82rem; color: var(--c-muted); }
+.requisiti li { display: flex; align-items: center; gap: 6px; }
+.requisiti li.ok { color: var(--c-success); }
+
+.password-provvisoria { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 12px 14px; background: var(--c-head); border: 1px dashed #cdb8e8; border-radius: 8px; }
+.password-provvisoria code { flex: 1; font-size: 1.15rem; font-weight: 700; letter-spacing: 1px; color: var(--tr-notte); user-select: all; }
+.paginazione { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.paginazione span { margin-right: auto; }
+fieldset.senza-bordo { border: none; margin: 0; padding: 0; min-width: 0; }
+/* Barra delle azioni sugli elementi selezionati in un elenco (es. ordini -> DDT, DDT -> fattura) */
+.barra-selezione { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; padding: 8px 12px; background: var(--c-primary-soft); border: 1px solid #dcc8fa; border-radius: 8px; color: #5a14c2; font-size: 0.88rem; }
+.barra-selezione span { margin-right: auto; }
+.azienda-unica { font-weight: 600; font-size: 0.9rem; }
+.avviso-flottante { position: fixed; right: 24px; top: 68px; z-index: 30; max-width: 420px; box-shadow: 0 12px 32px rgba(40, 10, 60, 0.18); border-radius: 6px; }
+.avviso-flottante .alert { margin: 0; }
+.schermata-centrale { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--tr-notte); color: #cdbfd6; }
+
+/* ------------------------------------------------------------- menu utente (barra in alto) */
+.menu-utente { position: relative; }
+.menu-utente > button { gap: 8px; border-color: transparent; background: none; }
+.menu-utente > button:hover { background: var(--c-hover); border-color: var(--c-border); }
+.menu-utente .nome { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.menu-utente .nome small { color: var(--c-muted); font-size: 0.72rem; }
+.menu-utente .tendina {
+  position: absolute; right: 0; top: calc(100% + 6px); min-width: 220px; background: #fff; border: 1px solid var(--c-border);
+  border-radius: 8px; box-shadow: 0 12px 32px rgba(40, 10, 60, 0.18); padding: 4px; z-index: 20;
+}
+.menu-utente .tendina .intestazione { padding: 8px 10px; border-bottom: 1px solid var(--c-border); margin-bottom: 4px; font-size: 0.8rem; color: var(--c-muted); }
+.menu-utente .tendina .intestazione strong { display: block; color: var(--c-text); font-size: 0.9rem; }
+.menu-utente .tendina button { width: 100%; border: none; justify-content: flex-start; background: none; }
+.menu-utente .tendina button:hover { background: var(--c-primary-soft); color: #5a14c2; }
+
+/* ------------------------------------------------------------- albero distinta */
+.tree td.indent { padding-left: calc(10px + var(--livello) * 22px); }
+.tree .liv { display: inline-block; min-width: 20px; color: var(--c-muted); font-size: 0.75rem; }
+
+.totali { display: flex; justify-content: flex-end; gap: 28px; margin-top: 12px; flex-wrap: wrap; }
+.totali div { text-align: right; }
+.totali .label { color: var(--c-muted); font-size: 0.75rem; text-transform: uppercase; }
+.totali .value { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+pre.xml { background: var(--tr-notte); color: #f3e6ff; padding: 14px; border-radius: 6px; max-height: 60vh; overflow: auto; font-size: 0.78rem; }
+.pos { color: var(--c-success); }
+.neg { color: var(--c-danger); }
+
+/* ------------------------------------------------------------- logo dell'azienda (Impostazioni) */
+.logo-azienda { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.logo-anteprima {
+  width: 220px; height: 110px; display: flex; align-items: center; justify-content: center;
+  border: 1px dashed var(--c-border); border-radius: 8px; background: #fff; padding: 10px;
+}
+.logo-anteprima img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.logo-azienda > div:last-child { flex: 1; min-width: 240px; }

@@ -1,0 +1,900 @@
+// Tipi che rispecchiano i DTO del backend (it.sga.*Dto)
+
+export type Id = number
+
+// ---------------------------------------------------------------- tenant
+export interface Tenant {
+  id: string
+  ragioneSociale: string
+  partitaIva?: string | null
+  codiceFiscale?: string | null
+  regimeFiscale?: string | null
+  indirizzo?: string | null
+  numeroCivico?: string | null
+  cap?: string | null
+  comune?: string | null
+  provincia?: string | null
+  nazione?: string | null
+  email?: string | null
+  pec?: string | null
+  telefono?: string | null
+  iban?: string | null
+  attivo?: boolean
+}
+
+// ---------------------------------------------------------------- anagrafiche
+
+/** Lavorazione: interna (costo orario) o esterna presso terzisti (costo per pezzo). ProcessoDto. */
+export interface Processo {
+  id?: Id
+  codice: string
+  descrizione: string
+  reparto?: string | null
+  esterno: boolean
+  costoOrario: number
+  costoPezzo: number
+  attivo: boolean
+  note?: string | null
+}
+
+export type TipoArticolo = 'MATERIA_PRIMA' | 'SEMILAVORATO' | 'PRODOTTO_FINITO' | 'MERCE' | 'SERVIZIO'
+
+export interface Articolo {
+  id?: Id
+  codice: string
+  descrizione: string
+  tipo: TipoArticolo
+  unitaMisura: string
+  prezzoAcquisto: number
+  prezzoVendita: number
+  aliquotaIva: number | null
+  naturaIva?: string | null
+  scortaMinima: number
+  gestitoAMagazzino: boolean
+  attivo: boolean
+  note?: string | null
+}
+
+export type TipoSoggetto = 'CLIENTE' | 'FORNITORE' | 'CLIENTE_FORNITORE'
+
+export interface Soggetto {
+  id?: Id
+  tipo: TipoSoggetto
+  denominazione?: string | null
+  nome?: string | null
+  cognome?: string | null
+  partitaIva?: string | null
+  codiceFiscale?: string | null
+  indirizzo?: string | null
+  numeroCivico?: string | null
+  cap?: string | null
+  comune?: string | null
+  provincia?: string | null
+  nazione?: string | null
+  codiceDestinatario?: string | null
+  pec?: string | null
+  email?: string | null
+  telefono?: string | null
+  iban?: string | null
+  attivo?: boolean
+  note?: string | null
+  nomeVisualizzato?: string
+}
+
+// ---------------------------------------------------------------- distinta base
+export interface DistintaSintesi {
+  id: Id
+  articoloId: Id
+  articoloCodice: string
+  articoloDescrizione: string
+  articoloTipo: TipoArticolo
+  versione: number
+  descrizione?: string | null
+  attiva: boolean
+  numeroComponenti: number
+  numeroFasi: number
+}
+
+export interface DistintaRiga {
+  id?: Id
+  componenteId: Id | null
+  componenteCodice?: string
+  componenteDescrizione?: string
+  componenteTipo?: TipoArticolo
+  unitaMisura?: string
+  posizione?: number | null
+  quantita: number
+  scartoPercentuale: number
+  note?: string | null
+  costoUnitario?: number
+  haDistinta?: boolean
+}
+
+/** Fase del ciclo di lavorazione. Tempi in minuti: attrezzaggio per lotto, ciclo per pezzo. DistintaBaseDto.Fase */
+export interface DistintaFase {
+  id?: Id
+  posizione?: number | null
+  processoId: Id | null
+  processoCodice?: string
+  processoDescrizione?: string
+  reparto?: string | null
+  esterno?: boolean
+  descrizione?: string | null
+  tempoAttrezzaggio: number
+  tempoCiclo: number
+  note?: string | null
+}
+
+/**
+ * Dettaglio della distinta. In scrittura `fasi` assente/null lascia invariato il ciclo, `[]` lo svuota.
+ * I costi (sola lettura) sono per 1 unità, calcolati sul lotto standard.
+ */
+export interface Distinta {
+  id?: Id
+  articoloId: Id | null
+  articoloCodice?: string
+  articoloDescrizione?: string
+  versione?: number
+  descrizione?: string | null
+  attiva?: boolean
+  note?: string | null
+  lottoStandard: number | null
+  righe: DistintaRiga[]
+  fasi?: DistintaFase[]
+  costoMateriali?: number
+  costoLavorazioni?: number
+  costoStandard?: number
+  /** minuti per pezzo */
+  tempoPerPezzo?: number
+}
+
+/**
+ * Nodo dell'esplosione. costoUnitario comprende materiali e lavorazioni dei livelli sottostanti;
+ * costoLavorazioni e tempoLavorazioni (minuti) riguardano solo le fasi di questo nodo, per la sua quantità totale.
+ */
+export interface NodoEsplosione {
+  articoloId: Id
+  codice: string
+  descrizione: string
+  tipo: TipoArticolo
+  unitaMisura: string
+  livello: number
+  quantitaPerPadre: number
+  quantitaTotale: number
+  costoUnitario: number
+  costoTotale: number
+  costoLavorazioni: number
+  tempoLavorazioni: number
+  componenti: NodoEsplosione[]
+}
+
+/** Fase calcolata per una quantità (righe delle tab Costi e Tempi). Tempi in minuti, costi in euro. */
+export interface Lavorazione {
+  /** 0 = articolo della distinta, 1+ = semilavorati dei livelli inferiori */
+  livello: number
+  articoloId: Id
+  articoloCodice: string
+  articoloDescrizione: string
+  faseId: Id
+  posizione: number
+  processoId: Id
+  processoCodice: string
+  processoDescrizione: string
+  reparto?: string | null
+  esterno: boolean
+  descrizione?: string | null
+  quantita: number
+  tempoAttrezzaggio: number
+  tempoCiclo: number
+  tempoTotale: number
+  costoOrario: number
+  costoPezzo: number
+  costo: number
+}
+
+/** Materiale d'acquisto (foglia dell'esplosione), aggregato su tutti i livelli. */
+export interface VoceMateriale {
+  articoloId: Id
+  codice: string
+  descrizione: string
+  unitaMisura: string
+  quantita: number
+  costoUnitario: number
+  costoTotale: number
+}
+
+export interface AnalisiCosti {
+  distintaId: Id
+  quantita: number
+  lottoStandard: number
+  costoMateriali: number
+  costoLavorazioniInterne: number
+  costoLavorazioniEsterne: number
+  costoLavorazioni: number
+  costoTotale: number
+  costoUnitario: number
+  materiali: VoceMateriale[]
+  lavorazioni: Lavorazione[]
+}
+
+/** Tempi per reparto (reparto null = processi senza reparto). Minuti. */
+export interface TempoReparto {
+  reparto?: string | null
+  tempoAttrezzaggio: number
+  tempoCiclo: number
+  tempoTotale: number
+}
+
+/** Contenuto di lavoro (minuti), somma di tutte le fasi di tutti i livelli: non è il tempo di attraversamento. */
+export interface AnalisiTempi {
+  distintaId: Id
+  quantita: number
+  lottoStandard: number
+  tempoAttrezzaggio: number
+  tempoCiclo: number
+  tempoTotale: number
+  tempoPerPezzo: number
+  reparti: TempoReparto[]
+  lavorazioni: Lavorazione[]
+}
+
+export interface Esplosione {
+  distintaId: Id
+  quantita: number
+  radice: NodoEsplosione
+}
+
+export interface Fabbisogno {
+  articoloId: Id
+  codice: string
+  descrizione: string
+  unitaMisura: string
+  fabbisogno: number
+  giacenza: number
+  mancante: number
+}
+
+export interface AnalisiFabbisogni {
+  quantita: number
+  depositoId?: Id | null
+  producibile: boolean
+  componentiDiretti: Fabbisogno[]
+  materiePrime: Fabbisogno[]
+}
+
+export interface EsitoProduzione {
+  articoloId: Id
+  articoloCodice: string
+  quantitaProdotta: number
+  costoUnitario: number
+  movimentiGenerati: number
+}
+
+export interface Impiego {
+  distintaId: Id
+  articoloId: Id
+  articoloCodice: string
+  articoloDescrizione: string
+  versione: number
+  attiva: boolean
+  quantita: number
+}
+
+// ---------------------------------------------------------------- magazzino
+export type TipoMovimento = 'CARICO' | 'SCARICO'
+export type CausaleMovimento =
+  | 'ACQUISTO'
+  | 'VENDITA'
+  | 'PRODUZIONE_CARICO'
+  | 'PRODUZIONE_SCARICO'
+  | 'RETTIFICA_INVENTARIALE'
+  | 'RESO_CLIENTE'
+  | 'RESO_FORNITORE'
+  | 'TRASFERIMENTO'
+  | 'GIACENZA_INIZIALE'
+  | 'ALTRO'
+
+export interface Deposito {
+  id?: Id
+  codice: string
+  descrizione: string
+  predefinito?: boolean
+  attivo?: boolean
+}
+
+export interface Movimento {
+  id: Id
+  data: string
+  articoloId: Id
+  articoloCodice: string
+  articoloDescrizione: string
+  unitaMisura: string
+  depositoId: Id
+  depositoCodice: string
+  tipo: TipoMovimento
+  causale: CausaleMovimento
+  quantita: number
+  costoUnitario?: number | null
+  riferimento?: string | null
+  fatturaId?: Id | null
+  note?: string | null
+  /** Movimento generato da un DDT: non si elimina */
+  ddtId?: Id | null
+}
+
+export interface Giacenza {
+  articoloId: Id
+  codice: string
+  descrizione: string
+  tipo: TipoArticolo
+  unitaMisura: string
+  giacenza: number
+  scortaMinima: number
+  sottoScorta: boolean
+  /** Residuo degli ordini clienti aperti */
+  impegnato?: number
+  /** Giacenza meno impegnato */
+  disponibile?: number
+  costoUnitario: number
+  valore: number
+}
+
+// ---------------------------------------------------------------- fatturazione
+export type TipoDocumento = 'TD01' | 'TD04' | 'TD05' | 'TD24' | 'TD25'
+export type StatoFattura = 'BOZZA' | 'EMESSA' | 'INVIATA' | 'CONSEGNATA' | 'NON_CONSEGNATA' | 'SCARTATA'
+
+export interface FatturaSintesi {
+  id: Id
+  tipoDocumento: TipoDocumento
+  numero?: string | null
+  data: string
+  clienteId: Id
+  cliente: string
+  stato: StatoFattura
+  imponibile: number
+  iva: number
+  totale: number
+  incassato: number
+  residuo: number
+  dataScadenza?: string | null
+}
+
+export interface FatturaRiga {
+  id?: Id
+  numeroLinea?: number
+  articoloId?: Id | null
+  codiceArticolo?: string | null
+  descrizione: string
+  quantita: number
+  unitaMisura?: string | null
+  prezzoUnitario: number
+  scontoPercentuale: number
+  aliquotaIva: number | null
+  natura?: string | null
+  prezzoTotale?: number
+  /** Riga generata da un ordine o da un DDT: da rimandare così com'è nella PUT */
+  ordineRigaId?: Id | null
+  ddtRigaId?: Id | null
+  /** Sola lettura, es. "DDT 5/2026" */
+  riferimentoDdt?: string | null
+  dataDdt?: string | null
+}
+
+export interface Riepilogo {
+  aliquota: number
+  natura?: string | null
+  imponibile: number
+  imposta: number
+}
+
+export interface Fattura {
+  id?: Id
+  tipoDocumento: TipoDocumento
+  anno?: number | null
+  numero?: number | null
+  numeroCompleto?: string | null
+  data: string
+  clienteId: Id | null
+  cliente?: string
+  stato?: StatoFattura
+  causale?: string | null
+  /** Note di credito e di debito (TD04/TD05): fattura rettificata del gestionale... */
+  fatturaCollegataId?: Id | null
+  /** ...oppure numero e data di una fattura non presente nel programma (con l'id si compilano da soli) */
+  fatturaCollegataNumero?: string | null
+  fatturaCollegataData?: string | null
+  condizioniPagamento: string
+  modalitaPagamento: string
+  dataScadenza?: string | null
+  scaricaMagazzino: boolean
+  depositoId?: Id | null
+  note?: string | null
+  righe: FatturaRiga[]
+  riepilogoIva?: Riepilogo[]
+  imponibileTotale?: number
+  ivaTotale?: number
+  totale?: number
+  incassato?: number
+  progressivoInvio?: string | null
+  nomeFileXml?: string | null
+  dataEmissione?: string | null
+  dataInvio?: string | null
+  identificativoSdi?: string | null
+  esitoSdi?: string | null
+}
+
+// ---------------------------------------------------------------- contabilità
+export type TipoConto = 'ATTIVITA' | 'PASSIVITA' | 'PATRIMONIO_NETTO' | 'COSTO' | 'RICAVO'
+export type CausaleContabile =
+  | 'FATTURA_VENDITA'
+  | 'NOTA_CREDITO_VENDITA'
+  | 'FATTURA_ACQUISTO'
+  | 'INCASSO'
+  | 'PAGAMENTO'
+  | 'GIROCONTO'
+  | 'GENERICA'
+
+export interface Conto {
+  id?: Id
+  codice: string
+  descrizione: string
+  tipo: TipoConto
+  liquidita?: boolean
+  ruoloSistema?: string | null
+  attivo?: boolean
+}
+
+export interface RigaRegistrazione {
+  id?: Id
+  contoId: Id | null
+  contoCodice?: string
+  contoDescrizione?: string
+  dare: number
+  avere: number
+  descrizione?: string | null
+}
+
+export interface RigaIva {
+  registro: 'VENDITE' | 'ACQUISTI'
+  aliquota: number
+  natura?: string | null
+  imponibile: number
+  imposta: number
+}
+
+export interface Registrazione {
+  id: Id
+  anno: number
+  numero: number
+  dataRegistrazione: string
+  causale: CausaleContabile
+  descrizione: string
+  numeroDocumento?: string | null
+  dataDocumento?: string | null
+  soggettoId?: Id | null
+  soggettoNome?: string | null
+  fatturaId?: Id | null
+  riferimentoRegistrazioneId?: Id | null
+  totaleDocumento?: number | null
+  totaleDare: number
+  totaleAvere: number
+  righe: RigaRegistrazione[]
+  righeIva: RigaIva[]
+}
+
+export interface MovimentoPrimaNota {
+  registrazioneId: Id
+  numero: number
+  data: string
+  causale: CausaleContabile
+  descrizione: string
+  contoId: Id
+  contoDescrizione: string
+  contropartita: string
+  soggetto?: string | null
+  entrata: number
+  uscita: number
+  saldoProgressivo: number
+}
+
+export interface PrimaNota {
+  dal: string
+  al: string
+  contoId?: Id | null
+  saldoIniziale: number
+  totaleEntrate: number
+  totaleUscite: number
+  saldoFinale: number
+  movimenti: MovimentoPrimaNota[]
+}
+
+export interface SaldoLiquidita {
+  contoId: Id
+  codice: string
+  descrizione: string
+  saldo: number
+}
+
+export interface FatturaAcquisto {
+  registrazioneId: Id
+  numeroProtocollo: number
+  dataRegistrazione: string
+  numeroDocumento: string
+  dataDocumento: string
+  fornitoreId: Id
+  fornitore: string
+  descrizione: string
+  imponibile: number
+  imposta: number
+  totale: number
+  pagato: number
+  residuo: number
+}
+
+export interface SaldoConto {
+  contoId: Id
+  codice: string
+  descrizione: string
+  tipo: TipoConto
+  totaleDare: number
+  totaleAvere: number
+  saldoDare: number
+  saldoAvere: number
+}
+
+export interface BilancioVerifica {
+  dal: string
+  al: string
+  conti: SaldoConto[]
+  totaleDare: number
+  totaleAvere: number
+  totaleCosti: number
+  totaleRicavi: number
+  risultato: number
+}
+
+export interface RigaRegistroIva {
+  registrazioneId: Id
+  protocollo: number
+  dataRegistrazione: string
+  numeroDocumento?: string | null
+  dataDocumento?: string | null
+  soggetto?: string | null
+  aliquota: number
+  natura?: string | null
+  imponibile: number
+  imposta: number
+}
+
+export interface RegistroIva {
+  registro: 'VENDITE' | 'ACQUISTI'
+  dal: string
+  al: string
+  righe: RigaRegistroIva[]
+  totaleImponibile: number
+  totaleImposta: number
+}
+
+export interface PeriodoIva {
+  periodo: number
+  descrizione: string
+  dal: string
+  al: string
+  ivaVendite: number
+  ivaAcquisti: number
+  riportoPrecedente: number
+  saldo: number
+  interessi: number
+  daVersare: number
+  esito: string
+}
+
+export interface LiquidazioneIva {
+  anno: number
+  periodicita: 'MENSILE' | 'TRIMESTRALE'
+  periodi: PeriodoIva[]
+  totaleIvaVendite: number
+  totaleIvaAcquisti: number
+}
+
+// ---------------------------------------------------------------- dashboard
+/** Le sezioni arrivano null se il ruolo non può leggere il modulo corrispondente. */
+export interface Dashboard {
+  anno: number
+  // FATTURAZIONE
+  fatturatoAnno: number | null
+  fattureEmesse: number | null
+  fattureInBozza: number | null
+  creditiDaIncassare: number | null
+  ultimeFatture: FatturaSintesi[] | null
+  // CONTABILITA
+  debitiDaPagare: number | null
+  liquidita: number | null
+  saldiLiquidita: SaldoLiquidita[] | null
+  // MAGAZZINO
+  sottoScorta: Giacenza[] | null
+}
+
+// ---------------------------------------------------------------- accesso, utenti e permessi
+
+export type Modulo =
+  | 'DASHBOARD'
+  | 'ARTICOLI'
+  | 'CLIENTI_FORNITORI'
+  | 'PROCESSI'
+  | 'DISTINTA_BASE'
+  | 'MAGAZZINO'
+  | 'FATTURAZIONE'
+  | 'CONTABILITA'
+  | 'AZIENDA'
+  | 'UTENTI'
+  | 'VENDITE'
+  | 'DDT'
+
+export type LivelloPermesso = 'NESSUNO' | 'LETTURA' | 'SCRITTURA'
+
+export type Ruolo = 'AMMINISTRATORE' | 'AMMINISTRAZIONE' | 'COMMERCIALE' | 'PRODUZIONE' | 'LETTURA'
+
+export interface AziendaProfilo {
+  id: string
+  ragioneSociale: string
+  ruolo: Ruolo
+  ruoloDescrizione: string
+  permessi: Partial<Record<Modulo, LivelloPermesso>>
+}
+
+export interface Profilo {
+  id: Id
+  username: string
+  nome?: string | null
+  cognome?: string | null
+  email?: string | null
+  superAmministratore: boolean
+  deveCambiarePassword: boolean
+  aziende: AziendaProfilo[]
+}
+
+export interface RispostaLogin {
+  token: string
+  tipoToken: 'Bearer'
+  scadeIl: string
+  utente: Profilo
+}
+
+export interface DefinizioneRuolo {
+  ruolo: Ruolo
+  descrizione: string
+  permessi: Partial<Record<Modulo, LivelloPermesso>>
+}
+
+export interface CatalogoRuoli {
+  ruoli: DefinizioneRuolo[]
+  moduli: { modulo: Modulo; descrizione: string }[]
+}
+
+/** Utente visto dall'amministratore dell'azienda corrente. */
+export interface UtenteAziendale {
+  id?: Id
+  username: string
+  nome?: string | null
+  cognome?: string | null
+  email?: string | null
+  ruolo: Ruolo
+  attivo: boolean
+  bloccato?: boolean
+  deveCambiarePassword?: boolean
+  superAmministratore?: boolean
+  ultimoAccesso?: string | null
+  altreAziende?: unknown
+  /** false: si può cambiare solo il ruolo (l'account appartiene anche ad altre aziende o è un super-amministratore) */
+  accountGestibile?: boolean
+}
+
+/** Creazione e reset restituiscono la password provvisoria da mostrare una sola volta (null se scelta dall'amministratore). */
+export interface UtenteConPassword {
+  utente: UtenteAziendale
+  passwordProvvisoria: string | null
+}
+
+export type AzioneRegistro = 'ACCESSO' | 'ACCESSO_FALLITO' | 'USCITA' | 'CAMBIO_PASSWORD' | 'OPERAZIONE'
+
+export interface VoceRegistro {
+  id: Id
+  dataOra: string
+  aziendaId?: string | null
+  utenteId?: Id | null
+  username?: string | null
+  azione: AzioneRegistro
+  metodo?: string | null
+  percorso?: string | null
+  /** codice della risposta HTTP (200, 403…) */
+  esito?: number | string | null
+  dettaglio?: string | null
+  indirizzoIp?: string | null
+}
+
+export interface Pagina<T> {
+  contenuto: T[]
+  pagina: number
+  dimensione: number
+  totaleElementi: number
+  totalePagine: number
+}
+
+// ---------------------------------------------------------------- vendite (offerte, ordini clienti, DDT)
+
+/** Riga comune di offerta, ordine e DDT (VenditeDto.Riga). Con articoloId i campi vuoti li completa il backend dall'articolo. */
+export interface RigaVendita {
+  id?: Id
+  numeroLinea?: number
+  articoloId?: Id | null
+  codiceArticolo?: string | null
+  descrizione?: string | null
+  quantita: number
+  unitaMisura?: string | null
+  prezzoUnitario?: number | null
+  scontoPercentuale?: number | null
+  aliquotaIva?: number | null
+  natura?: string | null
+  /** sola lettura */
+  prezzoTotale?: number
+  /** ordini: consegna prevista della riga */
+  dataConsegna?: string | null
+  /** ordini: riga chiusa a saldo */
+  chiusa?: boolean
+  /** ordini, sola lettura */
+  quantitaEvasa?: number
+  quantitaResidua?: number
+  /** DDT: riga d'ordine evasa */
+  ordineRigaId?: Id | null
+  /** DDT, sola lettura (es. "Ordine 3/2026") */
+  riferimentoOrdine?: string | null
+}
+
+interface DocumentoVendita {
+  id?: Id
+  anno?: number | null
+  numero?: number | null
+  numeroCompleto?: string | null
+  data: string
+  condizioniPagamento?: string | null
+  modalitaPagamento?: string | null
+  note?: string | null
+  righe: RigaVendita[]
+  riepilogoIva?: Riepilogo[]
+  imponibileTotale?: number
+  ivaTotale?: number
+  totale?: number
+  createdAt?: string | null
+  createdBy?: string | null
+}
+
+export type StatoOfferta = 'BOZZA' | 'INVIATA' | 'ACCETTATA' | 'RIFIUTATA'
+
+export interface Offerta extends DocumentoVendita {
+  clienteId: Id | null
+  cliente?: string
+  stato?: StatoOfferta
+  validaFino?: string | null
+  scaduta?: boolean
+  riferimentoCliente?: string | null
+  terminiConsegna?: string | null
+  motivoRifiuto?: string | null
+  ordineId?: Id | null
+  ordineNumero?: string | null
+}
+
+export interface OffertaSintesi {
+  id: Id
+  numero: string
+  data: string
+  clienteId: Id
+  cliente: string
+  stato: StatoOfferta
+  validaFino?: string | null
+  scaduta: boolean
+  riferimentoCliente?: string | null
+  imponibile: number
+  totale: number
+  ordineId?: Id | null
+  ordineNumero?: string | null
+}
+
+export type StatoOrdine = 'APERTO' | 'PARZIALE' | 'EVASO' | 'ANNULLATO'
+
+export interface Ordine extends DocumentoVendita {
+  clienteId: Id | null
+  cliente?: string
+  stato?: StatoOrdine
+  /** numero d'ordine del cliente */
+  riferimentoCliente?: string | null
+  dataRiferimentoCliente?: string | null
+  dataConsegna?: string | null
+  depositoId?: Id | null
+  offertaId?: Id | null
+  offertaNumero?: string | null
+  imponibileResiduo?: number
+}
+
+export interface OrdineSintesi {
+  id: Id
+  numero: string
+  data: string
+  clienteId: Id
+  cliente: string
+  stato: StatoOrdine
+  riferimentoCliente?: string | null
+  dataConsegna?: string | null
+  imponibile: number
+  totale: number
+  imponibileResiduo: number
+}
+
+/** Portafoglio ordini: riga d'ordine con quantità ancora da consegnare. */
+export interface RigaDaEvadere {
+  ordineRigaId: Id
+  ordineId: Id
+  ordineNumero: string
+  dataOrdine: string
+  clienteId: Id
+  cliente: string
+  riferimentoCliente?: string | null
+  articoloId?: Id | null
+  codiceArticolo?: string | null
+  descrizione: string
+  unitaMisura?: string | null
+  quantita: number
+  quantitaEvasa: number
+  quantitaResidua: number
+  dataConsegna?: string | null
+  prezzoUnitario: number
+  scontoPercentuale: number
+  giacenza?: number | null
+}
+
+export type StatoDdt = 'BOZZA' | 'EMESSO' | 'FATTURATO'
+export type CausaleTrasporto = 'VENDITA' | 'CONTO_VISIONE' | 'RIPARAZIONE' | 'OMAGGIO' | 'RESO_A_FORNITORE' | 'ALTRO'
+
+export interface CausaleDdt {
+  codice: CausaleTrasporto
+  descrizione: string
+  /** si fattura solo VENDITA */
+  fatturabile: boolean
+}
+
+export interface Ddt extends DocumentoVendita {
+  destinatarioId: Id | null
+  destinatario?: string
+  causaleTrasporto: CausaleTrasporto
+  stato?: StatoDdt
+  destinazioneDenominazione?: string | null
+  destinazioneIndirizzo?: string | null
+  destinazioneCap?: string | null
+  destinazioneComune?: string | null
+  destinazioneProvincia?: string | null
+  destinazioneNazione?: string | null
+  trasportoACura?: 'MITTENTE' | 'DESTINATARIO' | 'VETTORE' | null
+  vettore?: string | null
+  porto?: 'FRANCO' | 'ASSEGNATO' | null
+  aspettoBeni?: string | null
+  numeroColli?: number | null
+  pesoLordo?: number | null
+  pesoNetto?: number | null
+  dataOraTrasporto?: string | null
+  depositoId?: Id | null
+  fatturaId?: Id | null
+  dataEmissione?: string | null
+}
+
+export interface DdtSintesi {
+  id: Id
+  numero?: string | null
+  data: string
+  destinatarioId: Id
+  destinatario: string
+  causaleTrasporto: CausaleTrasporto
+  stato: StatoDdt
+  numeroColli?: number | null
+  imponibile: number
+  fatturaId?: Id | null
+}

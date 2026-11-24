@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-140 -184 280 280" width="64" height="64">
+  <!-- Favicon SGA: marchio "Sole a righe" (versione scura, semplificata per le piccole dimensioni) -->
+  <defs>
+    <clipPath id="sole"><circle cx="0" cy="0" r="102"/></clipPath>
+    <linearGradient id="f0" x1="0" y1="-102" x2="0" y2="-54.5" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9327e3"/><stop offset="1" stop-color="#d958c9"/></linearGradient>
+    <linearGradient id="f1" x1="0" y1="-51" x2="0" y2="-38" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#e060c4"/><stop offset="1" stop-color="#f373a0"/></linearGradient>
+    <linearGradient id="f2" x1="0" y1="-33" x2="0" y2="-23" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f87883"/><stop offset="1" stop-color="#fe7e62"/></linearGradient>
+  </defs>
+  <rect x="-140" y="-184" width="280" height="280" rx="56" fill="#140a10"/>
+  <path transform="translate(80 -118)" fill="#ffbf1f" d="M0 -16 C1.5 -4 4 -1.5 13 0 C4 1.5 1.5 4 0 16 C-1.5 4 -4 1.5 -13 0 C-4 -1.5 -1.5 -4 0 -16 Z"/>
+  <g clip-path="url(#sole)">
+    <rect x="-102" y="-102" width="204" height="47.5" fill="url(#f0)"/>
+    <rect x="-102" y="-48" width="204" height="12" fill="url(#f1)"/>
+    <rect x="-102" y="-30" width="204" height="9" fill="url(#f2)"/>
+    <rect x="-102" y="-16" width="204" height="6" fill="#ff9a40"/>
+  </g>
+  <path d="M -122 0 Q 0 -5 122 0 Q 0 6 -122 0 Z" fill="#ffffff"/>
+  <line x1="-46" y1="16" x2="46" y2="16" stroke="#ffbf1f" stroke-width="7" stroke-linecap="round"/>
+</svg>
