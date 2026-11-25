@@ -1,10 +1,13 @@
 package it.sga.magazzino;
 
 import it.sga.magazzino.MagazzinoDto.DepositoDto;
+import it.sga.magazzino.MagazzinoDto.Differenza;
 import it.sga.magazzino.MagazzinoDto.Giacenza;
+import it.sga.magazzino.MagazzinoDto.Impegno;
 import it.sga.magazzino.MagazzinoDto.Inventario;
 import it.sga.magazzino.MagazzinoDto.Movimento;
 import it.sga.magazzino.MagazzinoDto.NuovoMovimento;
+import it.sga.magazzino.MagazzinoDto.Storno;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -62,10 +65,22 @@ public class MagazzinoController {
         return service.registraManuale(req);
     }
 
+    /** Storna un movimento manuale: restituisce il movimento di storno. */
+    @PostMapping("/movimenti/{id}/storno")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Movimento storna(@PathVariable Long id, @Valid @RequestBody(required = false) Storno req) {
+        return service.stornaManuale(id, req == null ? null : req.note());
+    }
+
+    /**
+     * Compatibilità: i movimenti non si cancellano più, questa chiamata registra lo storno.
+     * Usare {@code POST /movimenti/{id}/storno}.
+     */
+    @Deprecated
     @DeleteMapping("/movimenti/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void elimina(@PathVariable Long id) {
-        service.eliminaMovimento(id);
+        service.stornaManuale(id, null);
     }
 
     @GetMapping("/giacenze")
@@ -73,6 +88,19 @@ public class MagazzinoController {
                                    @RequestParam(defaultValue = "false") boolean soloSottoScorta,
                                    @RequestParam(required = false) String q) {
         return service.giacenze(depositoId, soloSottoScorta, q);
+    }
+
+    /** Impegni per articolo e deposito (ordini clienti aperti, ordini di produzione in bozza). */
+    @GetMapping("/impegni")
+    public List<Impegno> impegni(@RequestParam(required = false) Long articoloId,
+                                 @RequestParam(required = false) Long depositoId) {
+        return service.impegni(articoloId, depositoId);
+    }
+
+    /** Controllo di coerenza: saldi e valori che non coincidono con i movimenti (attesa: lista vuota). */
+    @GetMapping("/riconciliazione")
+    public List<Differenza> riconciliazione() {
+        return service.riconciliazione();
     }
 
     @PostMapping("/inventario")

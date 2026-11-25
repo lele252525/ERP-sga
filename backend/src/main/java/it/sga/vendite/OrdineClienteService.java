@@ -5,7 +5,9 @@ import it.sga.common.BusinessException;
 import it.sga.common.NumeratoreService;
 import it.sga.common.Repositories;
 import it.sga.fatturazione.CalcoloFattura;
+import it.sga.magazzino.FonteImpegno;
 import it.sga.magazzino.MagazzinoService;
+import it.sga.magazzino.MagazzinoService.RichiestaImpegno;
 import it.sga.vendite.VenditeDto.DaOfferta;
 import it.sga.vendite.VenditeDto.Ordine;
 import it.sga.vendite.VenditeDto.OrdineSintesi;
@@ -117,7 +119,9 @@ public class OrdineClienteService {
             o.aggiungiRiga(nuovaRiga(r));
         }
         ricalcola(o);
-        return toDto(repository.saveAndFlush(o));
+        o = repository.saveAndFlush(o);
+        allineaImpegni(o);
+        return toDto(o);
     }
 
     /** Ordine generato da un'offerta accettata: stesse righe, stessi prezzi. */
@@ -146,7 +150,9 @@ public class OrdineClienteService {
             o.aggiungiRiga(riga);
         }
         ricalcola(o);
-        return repository.saveAndFlush(o);
+        o = repository.saveAndFlush(o);
+        allineaImpegni(o);
+        return o;
     }
 
     /**
@@ -194,7 +200,9 @@ public class OrdineClienteService {
         nuove.forEach(o::aggiungiRiga);
         ricalcola(o);
         o.aggiornaStato();
-        return toDto(repository.saveAndFlush(o));
+        o = repository.saveAndFlush(o);
+        allineaImpegni(o);
+        return toDto(o);
     }
 
     /** Elimina un ordine mai consegnato né fatturato; l'offerta d'origine torna "inviata". */
@@ -205,6 +213,7 @@ public class OrdineClienteService {
         if (o.getOfferta() != null) {
             o.getOfferta().setStato(StatoOfferta.INVIATA);
         }
+        magazzinoService.impegna(FonteImpegno.ORDINE_CLIENTE, o.getId(), null, List.of());
         repository.delete(o);
     }
 
@@ -214,6 +223,7 @@ public class OrdineClienteService {
         BusinessException.check(!righeRepository.usate(idRighe(o)),
                 "L'ordine è già in un DDT o in una fattura: chiudilo a saldo invece di annullarlo");
         o.setStato(StatoOrdine.ANNULLATO);
+        allineaImpegni(o);
         return toDto(o);
     }
 
@@ -223,6 +233,7 @@ public class OrdineClienteService {
         BusinessException.check(o.getStato().isEvadibile(), "L'ordine non ha residui da chiudere");
         o.getRighe().forEach(r -> r.setChiusa(true));
         o.aggiornaStato();
+        allineaImpegni(o);
         return toDto(o);
     }
 
@@ -234,6 +245,7 @@ public class OrdineClienteService {
         o.setStato(StatoOrdine.APERTO);
         o.getRighe().forEach(r -> r.setChiusa(false));
         o.aggiornaStato();
+        allineaImpegni(o);
         return toDto(o);
     }
 
@@ -278,7 +290,10 @@ public class OrdineClienteService {
             riga.setQuantitaEvasa(evaso.getOrDefault(riga.getId(), BigDecimal.ZERO));
             ordini.add(riga.getOrdine());
         }
-        ordini.forEach(OrdineCliente::aggiornaStato);
+        for (var o : ordini) {
+            o.aggiornaStato();
+            allineaImpegni(o);
+        }
     }
 
     /** Righe d'ordine (con ordine e cliente) per id, per comporre DDT e fatture. */
@@ -291,6 +306,20 @@ public class OrdineClienteService {
     }
 
     // ------------------------------------------------------------------ util
+
+    /**
+     * Allinea gli impegni di magazzino al residuo da consegnare dell'ordine (comando del magazzino):
+     * un ordine annullato o evaso non impegna nulla. Le quantità sono nell'unità base dell'articolo.
+     */
+    private void allineaImpegni(OrdineCliente o) {
+        var deposito = magazzinoService.depositoOPredefinito(o.getDeposito() == null ? null : o.getDeposito().getId());
+        var richieste = !o.getStato().isEvadibile() ? List.<RichiestaImpegno>of() : o.getRighe().stream()
+                .filter(r -> r.getArticolo() != null)
+                .map(r -> new RichiestaImpegno(r.getId(), r.getArticolo(), deposito, r.getQuantitaResidua(),
+                        r.getDataConsegna() != null ? r.getDataConsegna() : o.getDataConsegna()))
+                .toList();
+        magazzinoService.impegna(FonteImpegno.ORDINE_CLIENTE, o.getId(), "Ordine cliente " + o.getNumeroCompleto(), richieste);
+    }
 
     private void numera(OrdineCliente o, LocalDate data) {
         o.setAnno(data.getYear());

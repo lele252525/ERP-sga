@@ -4,33 +4,33 @@ import it.sga.anagrafiche.Articolo;
 import it.sga.anagrafiche.ArticoloService;
 import it.sga.anagrafiche.ProcessoService;
 import it.sga.anagrafiche.TipoArticolo;
+import it.sga.anagrafiche.UnitaMisuraService;
 import it.sga.common.BusinessException;
+import it.sga.common.CodiceErrore;
 import it.sga.common.Repositories;
 import it.sga.distintabase.DistintaBaseDto.AnalisiCosti;
 import it.sga.distintabase.DistintaBaseDto.AnalisiFabbisogni;
 import it.sga.distintabase.DistintaBaseDto.AnalisiTempi;
 import it.sga.distintabase.DistintaBaseDto.Dettaglio;
 import it.sga.distintabase.DistintaBaseDto.Esplosione;
-import it.sga.distintabase.DistintaBaseDto.EsitoProduzione;
 import it.sga.distintabase.DistintaBaseDto.Fabbisogno;
 import it.sga.distintabase.DistintaBaseDto.Fase;
 import it.sga.distintabase.DistintaBaseDto.Impiego;
 import it.sga.distintabase.DistintaBaseDto.Lavorazione;
 import it.sga.distintabase.DistintaBaseDto.Nodo;
-import it.sga.distintabase.DistintaBaseDto.Produzione;
 import it.sga.distintabase.DistintaBaseDto.Riga;
 import it.sga.distintabase.DistintaBaseDto.Sintesi;
 import it.sga.distintabase.DistintaBaseDto.TempoReparto;
 import it.sga.distintabase.DistintaBaseDto.VoceMateriale;
-import it.sga.magazzino.CausaleMovimento;
+import it.sga.magazzino.CostiRiferimento;
 import it.sga.magazzino.MagazzinoService;
-import it.sga.magazzino.TipoMovimento;
+import it.sga.sicurezza.Sicurezza;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -41,16 +41,22 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Distinta base multilivello: gestione versioni e ciclo di lavorazione, esplosione,
- * costi (materiali + lavorazioni) e tempi, analisi dei fabbisogni, "dove usato" e
- * produzione (scarico componenti / carico prodotto).
+ * Distinta base multilivello: versioni con stati (bozza, rilasciata, obsoleta), ciclo di lavorazione,
+ * esplosione, costi (materiali + lavorazioni), tempi, fabbisogni e "dove usato".
+ * <p>
+ * <b>Versioni</b>: solo la bozza si modifica. Il rilascio controlla la struttura e rende la versione
+ * immutabile; la versione rilasciata in precedenza diventa obsoleta. Esplosioni e calcoli usano
+ * sempre la versione rilasciata dei semilavorati.
  * <p>
  * <b>Regole di calcolo</b> per una quantità Q dell'articolo:
  * <ul>
- *   <li>materiali: prezzo d'acquisto delle foglie dell'esplosione × quantità necessaria (scarto incluso);</li>
+ *   <li>quantità dei componenti nell'unità base: quantità della riga × fattore di conversione,
+ *       maggiorata dello scarto;</li>
+ *   <li>materiali: costo di riferimento delle foglie dell'esplosione (politica di costo dell'azienda)
+ *       × quantità necessaria;</li>
  *   <li>fase interna: minuti = attrezzaggio + ciclo × pezzi, costo = minuti / 60 × costo orario;</li>
  *   <li>fase esterna (terzista): costo = pezzi × costo per pezzo;</li>
- *   <li>i semilavorati con distinta attiva sono calcolati per la quantità richiesta dal padre,
+ *   <li>i semilavorati con distinta rilasciata sono calcolati per la quantità richiesta dal padre,
  *       quindi anche il loro attrezzaggio si ripartisce su quella quantità;</li>
  *   <li>costo standard = costo unitario calcolato sul lotto standard della distinta.</li>
  * </ul>
@@ -67,23 +73,28 @@ public class DistintaBaseService {
     private final ArticoloService articoloService;
     private final ProcessoService processoService;
     private final MagazzinoService magazzinoService;
+    private final UnitaMisuraService unitaService;
+    private final Clock clock;
 
     public DistintaBaseService(DistintaBaseRepository repository, ArticoloService articoloService,
-                               ProcessoService processoService, MagazzinoService magazzinoService) {
+                               ProcessoService processoService, MagazzinoService magazzinoService,
+                               UnitaMisuraService unitaService, Clock clock) {
         this.repository = repository;
         this.articoloService = articoloService;
         this.processoService = processoService;
         this.magazzinoService = magazzinoService;
+        this.unitaService = unitaService;
+        this.clock = clock;
     }
 
-    // ------------------------------------------------------------------ CRUD
+    // ------------------------------------------------------------------ versioni
 
     @Transactional(readOnly = true)
     public List<Sintesi> elenco() {
         return repository.elenco().stream()
                 .map(d -> new Sintesi(d.getId(), d.getArticolo().getId(), d.getArticolo().getCodice(),
                         d.getArticolo().getDescrizione(), d.getArticolo().getTipo(), d.getVersione(),
-                        d.getDescrizione(), d.isAttiva(), d.getRighe().size(), d.getFasi().size()))
+                        d.getDescrizione(), d.isAttiva(), d.getRighe().size(), d.getFasi().size(), d.getStato()))
                 .toList();
     }
 
@@ -92,6 +103,10 @@ public class DistintaBaseService {
         return toDettaglio(trova(id));
     }
 
+    /**
+     * Crea una nuova versione, sempre in bozza: si mette in uso con il rilascio. Il campo
+     * {@code attiva} in ingresso è ignorato (una versione appena creata non è mai in uso).
+     */
     public Dettaglio crea(Dettaglio dto) {
         var padre = articoloService.trova(dto.articoloId());
         BusinessException.check(padre.getTipo() == TipoArticolo.PRODOTTO_FINITO || padre.getTipo() == TipoArticolo.SEMILAVORATO,
@@ -99,17 +114,15 @@ public class DistintaBaseService {
         var distinta = new DistintaBase();
         distinta.setArticolo(padre);
         distinta.setVersione(repository.ultimaVersione(padre.getId()) + 1);
-        boolean attiva = dto.attiva() == null || dto.attiva();
-        if (attiva) {
-            disattivaAltre(padre.getId(), null);
-        }
-        distinta.setAttiva(attiva);
+        distinta.setStato(StatoDistinta.BOZZA);
         applica(distinta, dto);
         return toDettaglio(repository.saveAndFlush(distinta));
     }
 
+    /** Modifica una bozza. Le versioni rilasciate e obsolete non si modificano. */
     public Dettaglio aggiorna(Long id, Dettaglio dto) {
         var distinta = trova(id);
+        verificaModificabile(distinta);
         BusinessException.check(distinta.getArticolo().getId().equals(dto.articoloId()),
                 "Non è possibile cambiare l'articolo di una distinta: crearne una nuova");
         distinta.getRighe().clear();
@@ -118,31 +131,102 @@ public class DistintaBaseService {
         return toDettaglio(repository.saveAndFlush(distinta));
     }
 
-    public Dettaglio attiva(Long id) {
-        var distinta = trova(id);
-        disattivaAltre(distinta.getArticolo().getId(), distinta.getId());
+    /**
+     * Rende in uso la versione: una bozza viene controllata e rilasciata, una versione obsoleta
+     * torna in uso così com'è. La versione rilasciata in precedenza diventa obsoleta.
+     */
+    public Dettaglio rilascia(Long id) {
+        return toDettaglio(rilascia(trova(id)));
+    }
+
+    private DistintaBase rilascia(DistintaBase distinta) {
+        if (distinta.getStato() == StatoDistinta.RILASCIATA) {
+            return distinta;
+        }
+        BusinessException.check(!distinta.getRighe().isEmpty(), "Una distinta senza componenti non si rilascia");
         for (var riga : distinta.getRighe()) {
             verificaCiclo(distinta.getArticolo(), riga.getComponente());
         }
-        distinta.setAttiva(true);
+        repository.rilasciata(distinta.getArticolo().getId()).ifPresent(precedente -> {
+            precedente.setStato(StatoDistinta.OBSOLETA);
+            repository.saveAndFlush(precedente);
+        });
+        if (distinta.getStato() == StatoDistinta.BOZZA) {
+            distinta.setRilasciataIl(clock.instant());
+            distinta.setRilasciataDa(Sicurezza.usernameCorrente());
+        }
+        distinta.setStato(StatoDistinta.RILASCIATA);
+        return repository.saveAndFlush(distinta);
+    }
+
+    /** Toglie dall'uso la versione rilasciata senza sostituirla: l'articolo resta senza distinta in uso. */
+    public Dettaglio rendiObsoleta(Long id) {
+        var distinta = trova(id);
+        BusinessException.check(distinta.getStato() == StatoDistinta.RILASCIATA, "Solo la versione rilasciata diventa obsoleta");
+        distinta.setStato(StatoDistinta.OBSOLETA);
         return toDettaglio(repository.saveAndFlush(distinta));
     }
 
-    public void elimina(Long id) {
-        repository.delete(trova(id));
+    /** Nuova versione in bozza, copia di quella indicata (componenti, unità, ciclo e lotto standard). */
+    public Dettaglio nuovaVersione(Long id) {
+        var origine = trova(id);
+        var copia = new DistintaBase();
+        copia.setArticolo(origine.getArticolo());
+        copia.setVersione(repository.ultimaVersione(origine.getArticolo().getId()) + 1);
+        copia.setStato(StatoDistinta.BOZZA);
+        copia.setDescrizione(origine.getDescrizione());
+        copia.setNote(origine.getNote());
+        copia.setLottoStandard(origine.getLottoStandard());
+        for (var r : origine.getRighe()) {
+            var riga = new DistintaBaseRiga();
+            riga.setComponente(r.getComponente());
+            riga.setPosizione(r.getPosizione());
+            riga.setQuantita(r.getQuantita());
+            riga.setUnitaMisura(r.getUnitaMisura());
+            // Il fattore si ricalcola: le conversioni dell'articolo possono essere cambiate
+            riga.setFattoreConversione(unitaService.fattore(r.getComponente(), r.getUnitaMisura()));
+            riga.setScartoPercentuale(r.getScartoPercentuale());
+            riga.setNote(r.getNote());
+            copia.aggiungiRiga(riga);
+        }
+        for (var f : origine.getFasi()) {
+            var fase = new DistintaBaseFase();
+            fase.setProcesso(f.getProcesso());
+            fase.setPosizione(f.getPosizione());
+            fase.setDescrizione(f.getDescrizione());
+            fase.setTempoAttrezzaggio(f.getTempoAttrezzaggio());
+            fase.setTempoCiclo(f.getTempoCiclo());
+            fase.setNote(f.getNote());
+            copia.aggiungiFase(fase);
+        }
+        return toDettaglio(repository.saveAndFlush(copia));
     }
 
-    private DistintaBase trova(Long id) {
+    /** Elimina una bozza. Le versioni rilasciate o obsolete restano per la tracciabilità. */
+    public void elimina(Long id) {
+        var distinta = trova(id);
+        BusinessException.check(distinta.isModificabile(), CodiceErrore.DOCUMENTO_NON_MODIFICABILE,
+                "La versione " + distinta.getVersione() + " è " + descrizione(distinta.getStato())
+                        + ": non si elimina, resta nello storico");
+        repository.delete(distinta);
+    }
+
+    public DistintaBase trova(Long id) {
         return Repositories.trova(repository, id, "Distinta base");
     }
 
-    private void disattivaAltre(Long articoloId, Long esclusa) {
-        for (var altra : repository.findByArticoloId(articoloId)) {
-            if (altra.isAttiva() && !altra.getId().equals(esclusa)) {
-                altra.setAttiva(false);
-            }
-        }
-        repository.flush();
+    private static void verificaModificabile(DistintaBase distinta) {
+        BusinessException.check(distinta.isModificabile(), CodiceErrore.DOCUMENTO_NON_MODIFICABILE,
+                "La versione " + distinta.getVersione() + " è " + descrizione(distinta.getStato())
+                        + " e non si modifica: crea una nuova versione");
+    }
+
+    private static String descrizione(StatoDistinta stato) {
+        return switch (stato) {
+            case BOZZA -> "in bozza";
+            case RILASCIATA -> "rilasciata";
+            case OBSOLETA -> "obsoleta";
+        };
     }
 
     private void applica(DistintaBase distinta, Dettaglio dto) {
@@ -165,6 +249,11 @@ public class DistintaBaseService {
             posizione += 10;
             riga.setPosizione(r.posizione() != null ? r.posizione() : posizione);
             riga.setQuantita(r.quantita());
+            var unita = r.unitaMisura() == null || r.unitaMisura().isBlank()
+                    || r.unitaMisura().trim().equalsIgnoreCase(componente.getUnitaMisura())
+                    ? null : r.unitaMisura().trim().toUpperCase();
+            riga.setUnitaMisura(unita);
+            riga.setFattoreConversione(unitaService.fattore(componente, unita));
             riga.setScartoPercentuale(r.scartoPercentuale() == null ? BigDecimal.ZERO : r.scartoPercentuale());
             riga.setNote(r.note());
             distinta.aggiungiRiga(riga);
@@ -213,7 +302,7 @@ public class DistintaBaseService {
         if (profondita > PROFONDITA_MASSIMA) {
             return true;
         }
-        var distinta = repository.findFirstByArticoloIdAndAttivaTrue(articoloId);
+        var distinta = repository.rilasciata(articoloId);
         if (distinta.isEmpty()) {
             return false;
         }
@@ -232,7 +321,7 @@ public class DistintaBaseService {
     public Esplosione esplodi(Long id, BigDecimal quantita) {
         var distinta = trova(id);
         var q = quantita == null ? BigDecimal.ONE : quantita;
-        return new Esplosione(distinta.getId(), q, calcola(distinta, q).radice);
+        return new Esplosione(distinta.getId(), q, calcola(distinta, q, magazzinoService.costiRiferimento()).radice);
     }
 
     /** Tab "Costi": materiali e lavorazioni per la quantità indicata (default: lotto standard). */
@@ -240,12 +329,14 @@ public class DistintaBaseService {
     public AnalisiCosti costi(Long id, BigDecimal quantita) {
         var distinta = trova(id);
         var q = quantita == null ? distinta.getLottoStandard() : quantita;
-        var c = calcola(distinta, q);
+        var costi = magazzinoService.costiRiferimento();
+        var c = calcola(distinta, q, costi);
         var materiali = c.materiali.entrySet().stream()
                 .map(e -> {
                     var a = e.getKey();
+                    var costo = costi.costo(a);
                     return new VoceMateriale(a.getId(), a.getCodice(), a.getDescrizione(), a.getUnitaMisura(),
-                            quattro(e.getValue()), a.getPrezzoAcquisto(), euro(a.getPrezzoAcquisto().multiply(e.getValue())));
+                            quattro(e.getValue()), costo, euro(costo.multiply(e.getValue())));
                 })
                 .sorted(Comparator.comparing(VoceMateriale::codice))
                 .toList();
@@ -261,7 +352,7 @@ public class DistintaBaseService {
     public AnalisiTempi tempi(Long id, BigDecimal quantita) {
         var distinta = trova(id);
         var q = quantita == null ? distinta.getLottoStandard() : quantita;
-        var c = calcola(distinta, q);
+        var c = calcola(distinta, q, magazzinoService.costiRiferimento());
         var totale = c.tempoAttrezzaggio.add(c.tempoCiclo);
         var reparti = c.reparti.entrySet().stream()
                 .map(e -> new TempoReparto(e.getKey(), minuti(e.getValue()[0]), minuti(e.getValue()[1]),
@@ -276,11 +367,38 @@ public class DistintaBaseService {
     /** Costo standard unitario: materiali + lavorazioni, calcolato sul lotto standard. */
     @Transactional(readOnly = true)
     public BigDecimal costoStandard(DistintaBase distinta) {
-        return quattro(calcola(distinta, distinta.getLottoStandard()).costoUnitario);
+        return quattro(calcola(distinta, distinta.getLottoStandard(), magazzinoService.costiRiferimento()).costoUnitario);
+    }
+
+    /** Costo standard unitario della versione rilasciata dell'articolo, se c'è. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<BigDecimal> costoStandard(Articolo articolo) {
+        return repository.rilasciata(articolo.getId()).map(this::costoStandard);
+    }
+
+    /** Versione rilasciata (in uso) dell'articolo, se c'è. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<DistintaBase> rilasciata(Long articoloId) {
+        return repository.rilasciata(articoloId);
+    }
+
+    /**
+     * Costo delle sole fasi del ciclo della distinta (senza i livelli inferiori) per la quantità:
+     * è il costo di trasformazione aggiunto quando i componenti si prelevano da magazzino.
+     */
+    @Transactional(readOnly = true)
+    public BigDecimal costoLavorazioniProprie(DistintaBase distinta, BigDecimal quantita) {
+        BigDecimal costo = BigDecimal.ZERO;
+        for (var fase : distinta.getFasi()) {
+            var minutiFase = fase.getTempoAttrezzaggio().add(fase.getTempoCiclo().multiply(quantita));
+            costo = costo.add(fase.getProcesso().costo(quantita, minutiFase));
+        }
+        return costo;
     }
 
     /** Accumula materiali, lavorazioni e tempi durante l'esplosione. Valori non arrotondati. */
     private static final class Calcolo {
+        final CostiRiferimento costi;
         final Map<Articolo, BigDecimal> materiali = new LinkedHashMap<>();
         final List<Lavorazione> lavorazioni = new ArrayList<>();
         /** reparto -> [minuti attrezzaggio, minuti ciclo] */
@@ -292,14 +410,18 @@ public class DistintaBaseService {
         BigDecimal tempoCiclo = BigDecimal.ZERO;
         BigDecimal costoUnitario;
         Nodo radice;
+
+        Calcolo(CostiRiferimento costi) {
+            this.costi = costi;
+        }
     }
 
     private record Risultato(Nodo nodo, BigDecimal costoUnitario) {
     }
 
-    private Calcolo calcola(DistintaBase distinta, BigDecimal quantita) {
+    private Calcolo calcola(DistintaBase distinta, BigDecimal quantita, CostiRiferimento costi) {
         BusinessException.check(quantita.signum() > 0, "La quantità deve essere maggiore di zero");
-        var c = new Calcolo();
+        var c = new Calcolo(costi);
         var r = nodo(distinta.getArticolo(), distinta, BigDecimal.ONE, quantita, 0, c);
         c.radice = r.nodo();
         c.costoUnitario = r.costoUnitario();
@@ -310,7 +432,7 @@ public class DistintaBaseService {
                            int livello, Calcolo calc) {
         BusinessException.check(livello <= PROFONDITA_MASSIMA, "Struttura della distinta troppo profonda o circolare");
         if (distinta == null) {
-            var costo = articolo.getPrezzoAcquisto();
+            var costo = calc.costi.costo(articolo);
             var costoTotale = costo.multiply(totale);
             calc.materiali.merge(articolo, totale, BigDecimal::add);
             calc.costoMateriali = calc.costoMateriali.add(costoTotale);
@@ -324,7 +446,7 @@ public class DistintaBaseService {
         BigDecimal costoComponenti = BigDecimal.ZERO;
         for (var riga : distinta.getRighe()) {
             var componente = riga.getComponente();
-            var sotto = repository.findFirstByArticoloIdAndAttivaTrue(componente.getId()).orElse(null);
+            var sotto = repository.rilasciata(componente.getId()).orElse(null);
             var qEff = riga.getQuantitaEffettiva();
             var figlio = nodo(componente, sotto, qEff, qEff.multiply(totale), livello + 1, calc);
             figli.add(figlio.nodo());
@@ -371,6 +493,7 @@ public class DistintaBaseService {
         var distinta = trova(id);
         var q = quantita == null ? BigDecimal.ONE : quantita;
         var giacenze = magazzinoService.mappaGiacenze(depositoId);
+        var impegnato = magazzinoService.mappaImpegnato(depositoId);
 
         // Componenti di primo livello (ciò che la produzione scarica davvero)
         Map<Articolo, BigDecimal> diretti = new LinkedHashMap<>();
@@ -383,8 +506,8 @@ public class DistintaBaseService {
         Map<Articolo, BigDecimal> foglie = new LinkedHashMap<>();
         raccogliFoglie(distinta, q, foglie, 0);
 
-        var listaDiretti = confronta(diretti, giacenze);
-        var listaFoglie = confronta(foglie, giacenze);
+        var listaDiretti = confronta(diretti, giacenze, impegnato);
+        var listaFoglie = confronta(foglie, giacenze, impegnato);
         boolean producibile = listaDiretti.stream().allMatch(f -> f.mancante().signum() == 0);
         return new AnalisiFabbisogni(q, depositoId, producibile, listaDiretti, listaFoglie);
     }
@@ -394,7 +517,7 @@ public class DistintaBaseService {
         for (var riga : distinta.getRighe()) {
             var componente = riga.getComponente();
             var qta = riga.getQuantitaEffettiva().multiply(quantita);
-            var sotto = repository.findFirstByArticoloIdAndAttivaTrue(componente.getId());
+            var sotto = repository.rilasciata(componente.getId());
             if (sotto.isPresent()) {
                 raccogliFoglie(sotto.get(), qta, foglie, livello + 1);
             } else if (componente.isGestitoAMagazzino()) {
@@ -403,7 +526,8 @@ public class DistintaBaseService {
         }
     }
 
-    private static List<Fabbisogno> confronta(Map<Articolo, BigDecimal> fabbisogni, Map<Long, BigDecimal> giacenze) {
+    private static List<Fabbisogno> confronta(Map<Articolo, BigDecimal> fabbisogni, Map<Long, BigDecimal> giacenze,
+                                              Map<Long, BigDecimal> impegnato) {
         return fabbisogni.entrySet().stream()
                 .map(e -> {
                     var a = e.getKey();
@@ -411,45 +535,10 @@ public class DistintaBaseService {
                     var giacenza = giacenze.getOrDefault(a.getId(), BigDecimal.ZERO);
                     var mancante = richiesto.subtract(giacenza.max(BigDecimal.ZERO)).max(BigDecimal.ZERO);
                     return new Fabbisogno(a.getId(), a.getCodice(), a.getDescrizione(), a.getUnitaMisura(),
-                            richiesto, giacenza, mancante);
+                            richiesto, giacenza, mancante, impegnato.getOrDefault(a.getId(), BigDecimal.ZERO));
                 })
                 .sorted(Comparator.comparing(Fabbisogno::codice))
                 .toList();
-    }
-
-    // ------------------------------------------------------------------ produzione
-
-    /**
-     * Registra una produzione: scarica i componenti di primo livello e carica il prodotto
-     * al costo di produzione (materiali + lavorazioni) calcolato per la quantità prodotta:
-     * l'attrezzaggio si ripartisce sul lotto effettivo.
-     */
-    public EsitoProduzione produci(Long id, Produzione req) {
-        var distinta = trova(id);
-        var deposito = magazzinoService.depositoOPredefinito(req.depositoId());
-        var data = req.data() == null ? LocalDate.now() : req.data();
-        var padre = distinta.getArticolo();
-        BusinessException.check(padre.isGestitoAMagazzino(), "L'articolo prodotto non è gestito a magazzino");
-        String riferimento = "Produzione " + padre.getCodice() + " (DB v" + distinta.getVersione() + ")";
-
-        int movimenti = 0;
-        for (var riga : distinta.getRighe()) {
-            var componente = riga.getComponente();
-            if (!componente.isGestitoAMagazzino()) {
-                continue;
-            }
-            var qta = riga.getQuantitaEffettiva().multiply(req.quantita()).setScale(4, RoundingMode.HALF_UP);
-            magazzinoService.movimenta(componente, deposito, TipoMovimento.SCARICO, CausaleMovimento.PRODUZIONE_SCARICO,
-                    qta, null, data, riferimento, null);
-            movimenti++;
-        }
-        var costo = quattro(calcola(distinta, req.quantita()).costoUnitario);
-        var carico = magazzinoService.movimenta(padre, deposito, TipoMovimento.CARICO, CausaleMovimento.PRODUZIONE_CARICO,
-                req.quantita(), costo, data, riferimento, null);
-        carico.setNote(req.note());
-        // Il costo di produzione diventa il costo di riferimento per la valorizzazione del magazzino
-        padre.setPrezzoAcquisto(costo);
-        return new EsitoProduzione(padre.getId(), padre.getCodice(), req.quantita(), costo, movimenti + 1);
     }
 
     // ------------------------------------------------------------------ dove usato
@@ -460,20 +549,23 @@ public class DistintaBaseService {
         return repository.doveUsato(articoloId).stream()
                 .map(r -> new Impiego(r.getDistinta().getId(), r.getDistinta().getArticolo().getId(),
                         r.getDistinta().getArticolo().getCodice(), r.getDistinta().getArticolo().getDescrizione(),
-                        r.getDistinta().getVersione(), r.getDistinta().isAttiva(), r.getQuantita()))
+                        r.getDistinta().getVersione(), r.getDistinta().isAttiva(), r.getQuantita(),
+                        r.getDistinta().getStato()))
                 .toList();
     }
 
     // ------------------------------------------------------------------ mapping
 
     private Dettaglio toDettaglio(DistintaBase d) {
+        var costi = magazzinoService.costiRiferimento();
         var righe = d.getRighe().stream()
                 .map(r -> {
                     var c = r.getComponente();
-                    boolean haDistinta = repository.findFirstByArticoloIdAndAttivaTrue(c.getId()).isPresent();
+                    boolean haDistinta = repository.rilasciata(c.getId()).isPresent();
                     return new Riga(r.getId(), c.getId(), c.getCodice(), c.getDescrizione(), c.getTipo(),
-                            c.getUnitaMisura(), r.getPosizione(), r.getQuantita(), r.getScartoPercentuale(),
-                            r.getNote(), c.getPrezzoAcquisto(), haDistinta);
+                            r.getUnitaMisura() == null ? c.getUnitaMisura() : r.getUnitaMisura(), r.getPosizione(),
+                            r.getQuantita(), r.getScartoPercentuale(), r.getNote(), costi.costo(c), haDistinta,
+                            r.getFattoreConversione().stripTrailingZeros(), r.getQuantitaBase(), c.getUnitaMisura());
                 })
                 .toList();
         var fasi = d.getFasi().stream()
@@ -485,14 +577,15 @@ public class DistintaBaseService {
                 })
                 .toList();
         var lotto = d.getLottoStandard();
-        var c = calcola(d, lotto);
+        var c = calcola(d, lotto, costi);
         return new Dettaglio(d.getId(), d.getArticolo().getId(), d.getArticolo().getCodice(),
                 d.getArticolo().getDescrizione(), d.getVersione(), d.getDescrizione(), d.isAttiva(), d.getNote(),
                 lotto, righe, fasi,
                 quattro(perPezzo(c.costoMateriali, lotto)),
                 quattro(perPezzo(c.costoInterne.add(c.costoEsterne), lotto)),
                 quattro(c.costoUnitario),
-                minuti(perPezzo(c.tempoAttrezzaggio.add(c.tempoCiclo), lotto)));
+                minuti(perPezzo(c.tempoAttrezzaggio.add(c.tempoCiclo), lotto)),
+                d.getStato(), d.getRilasciataIl(), d.getRilasciataDa());
     }
 
     private static BigDecimal perPezzo(BigDecimal valore, BigDecimal quantita) {

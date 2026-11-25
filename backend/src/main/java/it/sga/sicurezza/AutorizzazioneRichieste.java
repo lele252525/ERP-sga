@@ -11,18 +11,28 @@ import org.springframework.security.web.access.intercept.RequestAuthorizationCon
 import java.util.function.Supplier;
 
 /**
- * Autorizza le richieste {@code /api/**} con la matrice {@link Permessi}:
+ * Autorizza le richieste {@code /api/**} con la matrice {@link Permessi} e le {@link Licenze}:
  * <ul>
  *   <li>{@code /api/auth/**}: qualunque utente autenticato;</li>
  *   <li>{@code /api/admin/**}: solo super-amministratore;</li>
- *   <li>tutto il resto: il ruolo dell'utente nell'azienda della richiesta deve concedere sul modulo
- *       almeno LETTURA (GET, HEAD) o SCRITTURA (altri metodi). Un percorso senza modulo è rifiutato.</li>
+ *   <li>tutto il resto: il modulo deve essere attivo per l'azienda della richiesta e il ruolo
+ *       dell'utente deve concedere almeno LETTURA (GET, HEAD) o SCRITTURA (altri metodi).
+ *       Un percorso senza modulo è rifiutato.</li>
  * </ul>
  */
 public class AutorizzazioneRichieste implements AuthorizationManager<RequestAuthorizationContext> {
 
+    /** Attributo della richiesta valorizzato quando il rifiuto dipende dalla licenza del modulo. */
+    static final String MODULO_NON_ATTIVO = "sga.moduloNonAttivo";
+
     private static final AuthorizationDecision CONCESSO = new AuthorizationDecision(true);
     private static final AuthorizationDecision NEGATO = new AuthorizationDecision(false);
+
+    private final Licenze licenze;
+
+    public AutorizzazioneRichieste(Licenze licenze) {
+        this.licenze = licenze;
+    }
 
     @Override
     public AuthorizationResult authorize(Supplier<? extends Authentication> autenticazione,
@@ -34,7 +44,7 @@ public class AutorizzazioneRichieste implements AuthorizationManager<RequestAuth
         return consentito(utente, contesto.getRequest(), TenantContext.get()) ? CONCESSO : NEGATO;
     }
 
-    static boolean consentito(UtenteAutenticato utente, HttpServletRequest request, String tenant) {
+    boolean consentito(UtenteAutenticato utente, HttpServletRequest request, String tenant) {
         String path = AutenticazioneFilter.percorso(request);
         if (path.startsWith("/api/auth/")) {
             return true;
@@ -43,8 +53,14 @@ public class AutorizzazioneRichieste implements AuthorizationManager<RequestAuth
             return utente.superAmministratore();
         }
         var modulo = Modulo.daPercorso(path);
-        return modulo.isPresent()
-                && Permessi.consente(utente.ruoloIn(tenant), modulo.get(), livelloRichiesto(request));
+        if (modulo.isEmpty()) {
+            return false;
+        }
+        if (!licenze.utilizzabile(tenant, modulo.get())) {
+            request.setAttribute(MODULO_NON_ATTIVO, modulo.get());
+            return false;
+        }
+        return Permessi.consente(utente.ruoloIn(tenant), modulo.get(), livelloRichiesto(request));
     }
 
     static Livello livelloRichiesto(HttpServletRequest request) {

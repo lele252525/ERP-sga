@@ -26,6 +26,11 @@ final class RisposteSicurezza {
 
     static void permessoNegato(HttpServletRequest request, HttpServletResponse response, AccessDeniedException ex)
             throws IOException {
+        if (request.getAttribute(AutorizzazioneRichieste.MODULO_NON_ATTIVO) instanceof Modulo modulo) {
+            RispostaProblema.scrivi(response, 403, CodiceErrore.MODULO_NON_ATTIVO, "Modulo non attivo",
+                    "Il modulo " + modulo.getDescrizione() + " non è attivo per questa azienda.");
+            return;
+        }
         RispostaProblema.scrivi(response, 403, CodiceErrore.PERMESSO_NEGATO, "Permesso negato", motivo(request));
     }
 

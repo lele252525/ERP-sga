@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -22,7 +23,7 @@ public final class DistintaBaseDto {
 
     public record Sintesi(Long id, Long articoloId, String articoloCodice, String articoloDescrizione,
                           TipoArticolo articoloTipo, int versione, String descrizione, boolean attiva,
-                          long numeroComponenti, long numeroFasi) {
+                          long numeroComponenti, long numeroFasi, StatoDistinta stato) {
     }
 
     public record Riga(
@@ -31,13 +32,20 @@ public final class DistintaBaseDto {
             String componenteCodice,
             String componenteDescrizione,
             TipoArticolo componenteTipo,
-            String unitaMisura,
+            /** Unità della quantità (in scrittura: vuota = unità base del componente). */
+            @Size(max = 10) String unitaMisura,
             Integer posizione,
             @NotNull @Positive BigDecimal quantita,
             @DecimalMin("0") @DecimalMax("99.99") BigDecimal scartoPercentuale,
             @Size(max = 500) String note,
             BigDecimal costoUnitario,
-            Boolean haDistinta) {
+            Boolean haDistinta,
+            /** Unità base del componente per 1 unità della riga (sola lettura). */
+            BigDecimal fattoreConversione,
+            /** Quantità nell'unità base del componente, senza scarto (sola lettura). */
+            BigDecimal quantitaBase,
+            /** Unità base del componente (sola lettura). */
+            String unitaBase) {
     }
 
     /** Fase del ciclo di lavorazione. Tempi in minuti: attrezzaggio per lotto, ciclo per pezzo. */
@@ -77,7 +85,11 @@ public final class DistintaBaseDto {
             BigDecimal costoMateriali,
             BigDecimal costoLavorazioni,
             BigDecimal costoStandard,
-            BigDecimal tempoPerPezzo) {
+            BigDecimal tempoPerPezzo,
+            /** Sola lettura: si cambia con rilascio e nuova versione. */
+            StatoDistinta stato,
+            Instant rilasciataIl,
+            String rilasciataDa) {
     }
 
     /**
@@ -136,7 +148,9 @@ public final class DistintaBaseDto {
     }
 
     public record Fabbisogno(Long articoloId, String codice, String descrizione, String unitaMisura,
-                             BigDecimal fabbisogno, BigDecimal giacenza, BigDecimal mancante) {
+                             BigDecimal fabbisogno, BigDecimal giacenza, BigDecimal mancante,
+                             /** Già impegnato da ordini clienti e di produzione nello stesso ambito. */
+                             BigDecimal impegnato) {
     }
 
     public record AnalisiFabbisogni(BigDecimal quantita, Long depositoId, boolean producibile,
@@ -148,10 +162,11 @@ public final class DistintaBaseDto {
     }
 
     public record EsitoProduzione(Long articoloId, String articoloCodice, BigDecimal quantitaProdotta,
-                                  BigDecimal costoUnitario, int movimentiGenerati) {
+                                  BigDecimal costoUnitario, int movimentiGenerati, Long ordineProduzioneId,
+                                  String numeroOrdine) {
     }
 
     public record Impiego(Long distintaId, Long articoloId, String articoloCodice, String articoloDescrizione,
-                          int versione, boolean attiva, BigDecimal quantita) {
+                          int versione, boolean attiva, BigDecimal quantita, StatoDistinta stato) {
     }
 }

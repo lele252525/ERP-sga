@@ -43,7 +43,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain api(HttpSecurity http, AutenticazioneService autenticazione,
                                    SgaProperties properties, TenantRepository tenantRepository,
-                                   RegistroAttivita registro) throws Exception {
+                                   RegistroAttivita registro, Licenze licenze) throws Exception {
         var filtroAutenticazione = new AutenticazioneFilter(autenticazione);
         var filtroTenant = new TenantFilter(properties, tenantRepository);
         var filtroRegistro = new RegistroOperazioniFilter(registro);
@@ -64,7 +64,7 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
-                        .requestMatchers("/api/**").access(new AutorizzazioneRichieste())
+                        .requestMatchers("/api/**").access(new AutorizzazioneRichieste(licenze))
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**")
                         .permitAll()

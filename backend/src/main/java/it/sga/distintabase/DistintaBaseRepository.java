@@ -12,7 +12,11 @@ public interface DistintaBaseRepository extends JpaRepository<DistintaBase, Long
     @Query("select d from DistintaBase d join fetch d.articolo a order by a.codice, d.versione desc")
     List<DistintaBase> elenco();
 
-    Optional<DistintaBase> findFirstByArticoloIdAndAttivaTrue(Long articoloId);
+    Optional<DistintaBase> findFirstByArticoloIdAndStato(Long articoloId, StatoDistinta stato);
+
+    default Optional<DistintaBase> rilasciata(Long articoloId) {
+        return findFirstByArticoloIdAndStato(articoloId, StatoDistinta.RILASCIATA);
+    }
 
     List<DistintaBase> findByArticoloId(Long articoloId);
 

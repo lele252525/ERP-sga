@@ -22,13 +22,15 @@ public record TenantDto(
         @Size(max = 200) String pec,
         @Size(max = 50) String telefono,
         @Size(max = 34) String iban,
-        Boolean attivo
+        Boolean attivo,
+        /** Costo dei materiali nei calcoli delle distinte; se assente in modifica resta invariato. */
+        PoliticaCosto politicaCosto
 ) {
 
     public static TenantDto from(Tenant t) {
         return new TenantDto(t.getId(), t.getRagioneSociale(), t.getPartitaIva(), t.getCodiceFiscale(),
                 t.getRegimeFiscale(), t.getIndirizzo(), t.getNumeroCivico(), t.getCap(), t.getComune(),
-                t.getProvincia(), t.getNazione(), t.getEmail(), t.getPec(), t.getTelefono(), t.getIban(), t.isAttivo());
+                t.getProvincia(), t.getNazione(), t.getEmail(), t.getPec(), t.getTelefono(), t.getIban(), t.isAttivo(), t.getPoliticaCosto());
     }
 
     void applyTo(Tenant t) {
@@ -48,6 +50,9 @@ public record TenantDto(
         t.setIban(vuotoANull(iban));
         if (attivo != null) {
             t.setAttivo(attivo);
+        }
+        if (politicaCosto != null) {
+            t.setPoliticaCosto(politicaCosto);
         }
     }
 

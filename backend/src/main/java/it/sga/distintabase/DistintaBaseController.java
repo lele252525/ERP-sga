@@ -5,9 +5,7 @@ import it.sga.distintabase.DistintaBaseDto.AnalisiFabbisogni;
 import it.sga.distintabase.DistintaBaseDto.AnalisiTempi;
 import it.sga.distintabase.DistintaBaseDto.Dettaglio;
 import it.sga.distintabase.DistintaBaseDto.Esplosione;
-import it.sga.distintabase.DistintaBaseDto.EsitoProduzione;
 import it.sga.distintabase.DistintaBaseDto.Impiego;
-import it.sga.distintabase.DistintaBaseDto.Produzione;
 import it.sga.distintabase.DistintaBaseDto.Sintesi;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -56,9 +54,29 @@ public class DistintaBaseController {
         return service.aggiorna(id, dto);
     }
 
+    /** Rilascia la bozza (o rimette in uso una versione obsoleta): la versione in uso diventa obsoleta. */
+    @PostMapping("/{id}/rilascia")
+    public Dettaglio rilascia(@PathVariable Long id) {
+        return service.rilascia(id);
+    }
+
+    /** Compatibilità: equivale a {@code /rilascia}. */
     @PostMapping("/{id}/attiva")
     public Dettaglio attiva(@PathVariable Long id) {
-        return service.attiva(id);
+        return service.rilascia(id);
+    }
+
+    /** Nuova versione in bozza, copia di quella indicata. */
+    @PostMapping("/{id}/nuova-versione")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Dettaglio nuovaVersione(@PathVariable Long id) {
+        return service.nuovaVersione(id);
+    }
+
+    /** Toglie dall'uso la versione rilasciata senza sostituirla. */
+    @PostMapping("/{id}/obsoleta")
+    public Dettaglio obsoleta(@PathVariable Long id) {
+        return service.rendiObsoleta(id);
     }
 
     @DeleteMapping("/{id}")
@@ -89,11 +107,6 @@ public class DistintaBaseController {
                                         @RequestParam(defaultValue = "1") BigDecimal quantita,
                                         @RequestParam(required = false) Long depositoId) {
         return service.fabbisogni(id, quantita, depositoId);
-    }
-
-    @PostMapping("/{id}/produzione")
-    public EsitoProduzione produzione(@PathVariable Long id, @Valid @RequestBody Produzione req) {
-        return service.produci(id, req);
     }
 
     @GetMapping("/dove-usato/{articoloId}")

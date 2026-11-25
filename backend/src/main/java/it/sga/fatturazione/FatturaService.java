@@ -316,29 +316,32 @@ public class FatturaService {
         var deposito = magazzinoService.depositoOPredefinito(f.getDeposito() == null ? null : f.getDeposito().getId());
         boolean reso = f.getTipoDocumento().isNotaCredito();
         String riferimento = f.getTipoDocumento().getDescrizione() + " " + f.getNumeroCompleto();
+        magazzinoService.bloccaSaldi(deposito, f.getRighe().stream()
+                .filter(r -> r.getDdtRigaId() == null).map(r -> r.getArticolo()).filter(java.util.Objects::nonNull).toList());
         for (var riga : f.getRighe()) {
             var articolo = riga.getArticolo();
             // Le righe che vengono da un DDT sono già state scaricate all'emissione del DDT
             if (articolo == null || !articolo.isGestitoAMagazzino() || riga.getDdtRigaId() != null) {
                 continue;
             }
-            magazzinoService.movimenta(articolo, deposito,
-                    reso ? TipoMovimento.CARICO : TipoMovimento.SCARICO,
-                    reso ? CausaleMovimento.RESO_CLIENTE : CausaleMovimento.VENDITA,
-                    riga.getQuantita(), null, f.getData(), riferimento, f.getId());
+            magazzinoService.movimenta(MagazzinoService.Registrazione.di(articolo, deposito,
+                            reso ? TipoMovimento.CARICO : TipoMovimento.SCARICO,
+                            reso ? CausaleMovimento.RESO_CLIENTE : CausaleMovimento.VENDITA,
+                            riga.getQuantita(), f.getData(), riferimento)
+                    .fattura(f.getId()));
         }
     }
 
     /**
      * Riapre una fattura emessa ma non ancora accettata dallo SDI (o scartata):
-     * annulla movimenti di magazzino e scrittura contabile, mantenendo il numero.
+     * storna i movimenti di magazzino, annulla la scrittura contabile, mantiene il numero.
      */
     public Dettaglio riapri(Long id) {
         var f = trova(id);
         BusinessException.check(f.getStato().isRiapribile(),
                 "Si possono riaprire solo fatture emesse e non inviate, oppure scartate dallo SDI");
         contabilitaService.annullaRegistrazioniFattura(f.getId());
-        magazzinoService.annullaMovimentiFattura(f.getId());
+        magazzinoService.stornaMovimentiFattura(f.getId(), "Riapertura della fattura " + f.getNumeroCompleto());
         f.setStato(StatoFattura.BOZZA);
         f.setXmlContent(null);
         f.setNomeFileXml(null);

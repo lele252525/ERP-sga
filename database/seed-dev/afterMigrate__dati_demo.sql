@@ -115,6 +115,14 @@ JOIN distinta_base d ON d.tenant_id = 'demo' AND d.articolo_id = a.id AND d.vers
 JOIN processo p ON p.tenant_id = 'demo' AND p.codice = f.processo
 WHERE NOT EXISTS (SELECT 1 FROM distinta_base_fase x WHERE x.distinta_id = d.id AND x.posizione = f.posizione);
 
+-- Le distinte demo nascono in bozza (righe e fasi si inseriscono solo in bozza) e poi si rilasciano
+UPDATE distinta_base d SET stato = 'RILASCIATA', rilasciata_il = now(), rilasciata_da = 'sistema'
+FROM articolo a
+WHERE d.tenant_id = 'demo' AND a.tenant_id = d.tenant_id AND a.id = d.articolo_id AND d.versione = 1
+  AND d.stato = 'BOZZA' AND a.codice IN ('PF-TAVOLO', 'SL-PIANO', 'SL-GAMBA')
+  AND NOT EXISTS (SELECT 1 FROM distinta_base x
+                  WHERE x.tenant_id = d.tenant_id AND x.articolo_id = d.articolo_id AND x.stato <> 'BOZZA');
+
 -- =============================================================================
 -- Vendite demo: un'offerta inviata e un ordine aperto per Arredamenti Rossi
 -- (numerati nell'anno corrente; i numeratori si allineano per i documenti successivi)
@@ -165,6 +173,20 @@ SET imponibile_totale = t.imponibile, iva_totale = round(t.imponibile * 0.22, 2)
     totale = t.imponibile + round(t.imponibile * 0.22, 2)
 FROM (SELECT ordine_id, sum(prezzo_totale) AS imponibile FROM ordine_cliente_riga WHERE tenant_id = 'demo' GROUP BY ordine_id) t
 WHERE o.id = t.ordine_id AND o.tenant_id = 'demo' AND o.totale = 0;
+
+-- Impegno di magazzino del residuo dell'ordine demo (l'applicazione lo registra da sé per gli ordini nuovi)
+INSERT INTO impegno (tenant_id, articolo_id, deposito_id, quantita, fonte_tipo, fonte_id, fonte_riga_id,
+                     data_prevista, riferimento)
+SELECT r.tenant_id, r.articolo_id, coalesce(o.deposito_id, d.id), r.quantita - r.quantita_evasa,
+       'ORDINE_CLIENTE', o.id, r.id, coalesce(r.data_consegna, o.data_consegna),
+       'Ordine cliente ' || o.numero || '/' || o.anno
+FROM ordine_cliente_riga r
+JOIN ordine_cliente o ON o.tenant_id = r.tenant_id AND o.id = r.ordine_id
+JOIN articolo a ON a.tenant_id = r.tenant_id AND a.id = r.articolo_id
+JOIN deposito d ON d.tenant_id = r.tenant_id AND d.predefinito
+WHERE r.tenant_id = 'demo' AND o.stato IN ('APERTO', 'PARZIALE') AND NOT r.chiusa
+  AND r.quantita > r.quantita_evasa AND a.gestito_a_magazzino
+ON CONFLICT (tenant_id, fonte_tipo, fonte_riga_id) DO NOTHING;
 
 INSERT INTO numeratore (tenant_id, tipo, anno, ultimo_numero)
 SELECT 'demo', n.tipo, EXTRACT(YEAR FROM current_date)::int, 1

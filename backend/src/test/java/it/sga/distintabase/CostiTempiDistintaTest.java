@@ -6,6 +6,8 @@ import it.sga.anagrafiche.Processo;
 import it.sga.anagrafiche.ProcessoService;
 import it.sga.anagrafiche.TipoArticolo;
 import it.sga.common.BusinessException;
+import it.sga.anagrafiche.UnitaMisuraService;
+import it.sga.magazzino.CostiRiferimento;
 import it.sga.magazzino.MagazzinoService;
 import it.sga.tenant.TenantContext;
 import org.junit.jupiter.api.AfterEach;
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -62,9 +65,11 @@ class CostiTempiDistintaTest {
 
         var repository = mock(DistintaBaseRepository.class);
         when(repository.findById(20L)).thenReturn(Optional.of(distintaF));
-        when(repository.findFirstByArticoloIdAndAttivaTrue(3L)).thenReturn(Optional.of(distintaS));
+        when(repository.rilasciata(3L)).thenReturn(Optional.of(distintaS));
+        var magazzino = mock(MagazzinoService.class);
+        when(magazzino.costiRiferimento()).thenReturn(CostiRiferimento.soloAnagrafica());
         service = new DistintaBaseService(repository, mock(ArticoloService.class), mock(ProcessoService.class),
-                mock(MagazzinoService.class));
+                magazzino, mock(UnitaMisuraService.class), Clock.systemUTC());
     }
 
     @AfterEach
@@ -144,6 +149,38 @@ class CostiTempiDistintaTest {
         assertThatThrownBy(() -> service.costi(20L, BigDecimal.ZERO))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("maggiore di zero");
+    }
+
+    @Test
+    void lavorazioniProprieSenzaLivelliInferiori() {
+        // Solo le fasi di F per 10 pezzi: P2 esterno 4 € × 10 + P1 30' a 60 €/h
+        assertThat(service.costoLavorazioniProprie(distintaF, BigDecimal.TEN)).isEqualByComparingTo("70");
+    }
+
+    @Test
+    void quantitaDellaRigaConvertitaInUnitaBase() {
+        // 2 confezioni da 12 pezzi con scarto 5%: 24 PZ di base, 25,2 effettivi
+        var r = new DistintaBaseRiga();
+        r.setQuantita(new BigDecimal("2"));
+        r.setUnitaMisura("CF");
+        r.setFattoreConversione(new BigDecimal("12"));
+        r.setScartoPercentuale(new BigDecimal("5"));
+        assertThat(r.getQuantitaBase()).isEqualByComparingTo("24");
+        assertThat(r.getQuantitaEffettiva()).isEqualByComparingTo("25.2");
+    }
+
+    @Test
+    void versioneRilasciataNonSiModificaNeSiElimina() {
+        distintaF.setStato(StatoDistinta.RILASCIATA);
+        var dto = service.dettaglio(20L);
+        assertThatThrownBy(() -> service.aggiorna(20L, dto))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("nuova versione")
+                .extracting(e -> ((BusinessException) e).getCodice())
+                .isEqualTo(it.sga.common.CodiceErrore.DOCUMENTO_NON_MODIFICABILE);
+        assertThatThrownBy(() -> service.elimina(20L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("storico");
     }
 
     // ------------------------------------------------------------------ costruzione dati

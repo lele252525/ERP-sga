@@ -48,8 +48,11 @@ class AutenticazioneServiceTest {
 
     @BeforeEach
     void setUp() {
+        var licenze = mock(Licenze.class);
+        when(licenze.permessi(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(i -> Permessi.di(i.getArgument(1)));
         service = new AutenticazioneService(utenti, sessioni, aziende, encoder, SicurezzaProperties.predefinite(),
-                registro, clock);
+                registro, licenze, clock);
         mario = new Utente();
         ReflectionTestUtils.setField(mario, "id", 5L);
         mario.setUsername("mario");

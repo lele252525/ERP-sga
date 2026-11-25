@@ -42,13 +42,15 @@ public class AutenticazioneService {
     private final PasswordEncoder encoder;
     private final SicurezzaProperties properties;
     private final RegistroAttivita registro;
+    private final Licenze licenze;
     private final Clock clock;
     /** Hash di confronto quando l'utente non esiste: il tempo di risposta non rivela se il nome è valido. */
     private final String hashFittizio;
 
     public AutenticazioneService(UtenteRepository utenti, SessioneRepository sessioni, TenantRepository aziende,
                                  PasswordEncoder encoder, SicurezzaProperties properties,
-                                 RegistroAttivita registro, Clock clock) {
+                                 RegistroAttivita registro, Licenze licenze, Clock clock) {
+        this.licenze = licenze;
         this.utenti = utenti;
         this.sessioni = sessioni;
         this.aziende = aziende;
@@ -195,9 +197,9 @@ public class AutenticazioneService {
                 utente.getEmail(), utente.isSuperAmministratore(), utente.isDeveCambiarePassword(), abilitate);
     }
 
-    private static AziendaAbilitata abilitata(Tenant tenant, Ruolo ruolo) {
+    private AziendaAbilitata abilitata(Tenant tenant, Ruolo ruolo) {
         return new AziendaAbilitata(tenant.getId(), tenant.getRagioneSociale(), ruolo, ruolo.getDescrizione(),
-                Permessi.di(ruolo));
+                licenze.permessi(tenant.getId(), ruolo));
     }
 
     /** La sessione scade per inattività, ma mai oltre la durata massima dal login. */

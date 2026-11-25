@@ -20,6 +20,7 @@ public class NumeratoreService {
     public static final String OFFERTA = "OFFERTA";
     public static final String ORDINE_CLIENTE = "ORDINE_CLIENTE";
     public static final String DDT = "DDT";
+    public static final String ORDINE_PRODUZIONE = "ORDINE_PRODUZIONE";
 
     private final EntityManager em;
 

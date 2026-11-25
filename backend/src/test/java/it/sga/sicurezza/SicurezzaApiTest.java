@@ -67,12 +67,17 @@ class SicurezzaApiTest {
     private TenantRepository tenantRepository;
     @Autowired
     private RegistroAttivita registro;
+    @Autowired
+    private Licenze licenze;
 
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        reset(autenticazione, tenantRepository, registro);
+        reset(autenticazione, tenantRepository, registro, licenze);
+        // In "seconda" la fatturazione non è attiva
+        when(licenze.utilizzabile(any(), any()))
+                .thenAnswer(i -> !("seconda".equals(i.getArgument(0)) && i.getArgument(1) == Modulo.FATTURAZIONE));
         when(autenticazione.autentica(anyString())).thenReturn(Optional.empty());
         when(autenticazione.autentica("t-produzione")).thenReturn(Optional.of(PRODUZIONE));
         when(autenticazione.autentica("t-lettura")).thenReturn(Optional.of(LETTURA));
@@ -187,6 +192,16 @@ class SicurezzaApiTest {
     }
 
     @Test
+    void moduloNonAttivoPerLAzienda() throws Exception {
+        mvc.perform(get("/api/fatture/7").header("Authorization", "Bearer t-lettura").header("X-Tenant-ID", "seconda"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codice").value("MODULO_NON_ATTIVO"))
+                .andExpect(jsonPath("$.detail").value(containsString("Fatturazione elettronica")));
+        mvc.perform(get("/api/articoli/7").header("Authorization", "Bearer t-lettura").header("X-Tenant-ID", "seconda"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void apiAdminSoloPerSuperAmministratore() throws Exception {
         mvc.perform(get("/api/admin/utenti").header("Authorization", "Bearer t-produzione"))
                 .andExpect(status().isForbidden())
@@ -251,6 +266,11 @@ class SicurezzaApiTest {
         @Bean
         AutenticazioneService autenticazioneService() {
             return mock(AutenticazioneService.class);
+        }
+
+        @Bean
+        Licenze licenze() {
+            return mock(Licenze.class);
         }
 
         @Bean

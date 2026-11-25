@@ -46,7 +46,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public ProblemDetail business(BusinessException ex) {
-        return problem(HttpStatus.UNPROCESSABLE_CONTENT, CodiceErrore.REGOLA_VIOLATA, "Operazione non consentita", ex.getMessage());
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, ex.getCodice(), "Operazione non consentita", ex.getMessage());
     }
 
     @ExceptionHandler(AutenticazioneException.class)

@@ -17,9 +17,13 @@ import java.util.List;
 public class ArticoloService {
 
     private final ArticoloRepository repository;
+    private final UnitaMisuraRepository unita;
+    private final List<UsoArticolo> usi;
 
-    public ArticoloService(ArticoloRepository repository) {
+    public ArticoloService(ArticoloRepository repository, UnitaMisuraRepository unita, List<UsoArticolo> usi) {
         this.repository = repository;
+        this.unita = unita;
+        this.usi = usi;
     }
 
     @Transactional(readOnly = true)
@@ -53,6 +57,7 @@ public class ArticoloService {
         var articolo = new Articolo();
         dto.applyTo(articolo);
         valida(articolo);
+        validaUnita(articolo);
         return ArticoloDto.from(repository.save(articolo));
     }
 
@@ -60,8 +65,18 @@ public class ArticoloService {
         var articolo = trova(id);
         BusinessException.check(!repository.existsByCodiceAndIdNot(dto.codice().trim().toUpperCase(), id),
                 "Esiste già un articolo con codice " + dto.codice());
+        var unitaPrima = articolo.getUnitaMisura();
         dto.applyTo(articolo);
         valida(articolo);
+        validaUnita(articolo);
+        if (!unitaPrima.equals(articolo.getUnitaMisura())) {
+            for (var uso : usi) {
+                uso.bloccaCambioUnita(id).ifPresent(motivo -> {
+                    throw new BusinessException("L'unità base di " + articolo.getCodice() + " non si può più cambiare da "
+                            + unitaPrima + " a " + articolo.getUnitaMisura() + ": " + motivo);
+                });
+            }
+        }
         return ArticoloDto.from(articolo);
     }
 
@@ -72,6 +87,14 @@ public class ArticoloService {
 
     public Articolo trova(Long id) {
         return Repositories.trova(repository, id, "Articolo");
+    }
+
+    private void validaUnita(Articolo a) {
+        var u = unita.findByCodice(a.getUnitaMisura());
+        BusinessException.check(u.isPresent(),
+                "L'unità di misura " + a.getUnitaMisura() + " non esiste: aggiungila in Unità di misura");
+        BusinessException.check(u.get().isAttivo() || a.getId() != null,
+                "L'unità di misura " + a.getUnitaMisura() + " è disattivata");
     }
 
     private static void valida(Articolo a) {

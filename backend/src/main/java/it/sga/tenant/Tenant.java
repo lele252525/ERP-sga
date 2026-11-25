@@ -43,6 +43,10 @@ public class Tenant {
     private String iban;
     private boolean attivo = true;
 
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @Column(nullable = false)
+    private PoliticaCosto politicaCosto = PoliticaCosto.ANAGRAFICA;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;

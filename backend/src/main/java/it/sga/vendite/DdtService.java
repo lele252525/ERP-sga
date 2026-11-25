@@ -252,12 +252,13 @@ public class DdtService {
 
         var deposito = magazzinoService.depositoOPredefinito(d.getDeposito() == null ? null : d.getDeposito().getId());
         String riferimento = "DDT " + d.getNumeroCompleto();
+        magazzinoService.bloccaSaldi(deposito, d.getRighe().stream().map(DdtRiga::getArticolo).filter(Objects::nonNull).toList());
         for (var r : d.getRighe()) {
             var articolo = r.getArticolo();
             if (articolo == null || !articolo.isGestitoAMagazzino()) continue;
-            var movimento = magazzinoService.movimenta(articolo, deposito, TipoMovimento.SCARICO,
-                    d.getCausaleTrasporto().getCausaleMagazzino(), r.getQuantita(), null, d.getData(), riferimento, null);
-            movimento.setDdtId(d.getId());
+            magazzinoService.movimenta(MagazzinoService.Registrazione.di(articolo, deposito, TipoMovimento.SCARICO,
+                            d.getCausaleTrasporto().getCausaleMagazzino(), r.getQuantita(), d.getData(), riferimento)
+                    .ddt(d.getId()));
         }
         d = repository.saveAndFlush(d);
         ordineService.ricalcolaEvasione(daEvadere.keySet());
@@ -265,14 +266,14 @@ public class DdtService {
         return toDto(d);
     }
 
-    /** Riapre un DDT emesso e non fatturato: annulla scarico ed evasione, mantiene il numero. */
+    /** Riapre un DDT emesso e non fatturato: storna lo scarico, annulla l'evasione, mantiene il numero. */
     public VenditeDto.Ddt riapri(Long id) {
         var d = trova(id);
         BusinessException.check(d.getStato() == StatoDdt.EMESSO,
                 d.getStato() == StatoDdt.FATTURATO
                         ? "Il DDT è in una fattura: si libera solo eliminando la fattura, se è una bozza mai emessa"
                         : "Il DDT non è emesso");
-        magazzinoService.annullaMovimentiDdt(d.getId());
+        magazzinoService.stornaMovimentiDdt(d.getId(), "Riapertura del DDT " + d.getNumeroCompleto());
         d.setStato(StatoDdt.BOZZA);
         d.setDataEmissione(null);
         d = repository.saveAndFlush(d);

@@ -16,6 +16,12 @@ public enum CodiceErrore {
     // Dati
     NON_TROVATO,
     REGOLA_VIOLATA,
+    /** Scarico superiore alla giacenza del deposito. */
+    GIACENZA_INSUFFICIENTE,
+    /** Documento confermato, rilasciato o stornato: si corregge con una nuova versione o uno storno. */
+    DOCUMENTO_NON_MODIFICABILE,
+    /** Manca la conversione tra l'unità indicata e l'unità base dell'articolo. */
+    CONVERSIONE_MANCANTE,
     CONFLITTO,
     MODIFICA_CONCORRENTE,
 
@@ -32,6 +38,8 @@ public enum CodiceErrore {
     AZIENDA_MANCANTE,
     AZIENDA_NON_VALIDA,
     AZIENDA_NON_ABILITATA,
+    /** Il modulo non è attivo (licenza) per l'azienda della richiesta. */
+    MODULO_NON_ATTIVO,
 
     ERRORE_INTERNO;
 
