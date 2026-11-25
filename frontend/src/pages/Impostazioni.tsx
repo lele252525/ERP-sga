@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
-import type { Tenant } from '../api/types'
+import type { LicenzaModulo, PoliticaCosto, Tenant } from '../api/types'
 import { Alert, Badge, Empty, Field, Icona, Loading, Modal, PageHeader, Tabs } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { usePuoScrivere, useTenant } from '../context/TenantContext'
+import { data } from '../utils/format'
 import { messaggioErrore, useApi, useInvio } from '../utils/useApi'
 
 type Tab = 'azienda' | 'tenant'
@@ -14,6 +15,12 @@ const normalizza = (t: Tenant): Tenant => ({
   nazione: t.nazione?.trim() ? t.nazione.trim().toUpperCase() : 'IT',
   provincia: t.provincia?.trim() ? t.provincia.trim().toUpperCase() : null,
 })
+
+const POLITICHE_COSTO: { valore: PoliticaCosto; etichetta: string; spiegazione: string }[] = [
+  { valore: 'ANAGRAFICA', etichetta: 'Anagrafica', spiegazione: "il costo / prezzo d'acquisto scritto nell'articolo" },
+  { valore: 'ULTIMO_ACQUISTO', etichetta: 'Ultimo acquisto', spiegazione: "il costo dell'ultimo carico con causale Acquisto" },
+  { valore: 'MEDIO_PONDERATO', etichetta: 'Medio ponderato', spiegazione: 'il costo medio di magazzino' },
+]
 
 const REGIMI: [string, string][] = [
   ['RF01', 'RF01 - Ordinario'],
@@ -79,6 +86,18 @@ function FormAzienda({ t, setT, nuovo, solaLettura }: { t: Tenant; setT: (t: Ten
         {input('telefono', 'Telefono', { placeholder: 'es. 02 1234567' })}
         {input('iban', 'IBAN (riportato in fattura)', { placeholder: 'IT00 X000 0000 0000 0000 0000 000' })}
       </div>
+      <h3 style={{ margin: '18px 0 8px' }}>Costi</h3>
+      <div className="grid grid-2">
+        <Field label="Politica di costo dei materiali">
+          <select value={t.politicaCosto ?? 'ANAGRAFICA'} onChange={(e) => setT({ ...t, politicaCosto: e.target.value as PoliticaCosto })}>
+            {POLITICHE_COSTO.map((p) => <option key={p.valore} value={p.valore}>{p.etichetta}</option>)}
+          </select>
+        </Field>
+        <p className="muted" style={{ fontSize: '0.8rem', alignSelf: 'end', margin: '0 0 8px' }}>
+          Le distinte base valorizzano i materiali con {POLITICHE_COSTO.find((p) => p.valore === (t.politicaCosto ?? 'ANAGRAFICA'))?.spiegazione}
+          {t.politicaCosto && t.politicaCosto !== 'ANAGRAFICA' ? " (il prezzo d'acquisto dell'articolo se manca)" : ''}. Il magazzino si valorizza sempre al costo medio.
+        </p>
+      </div>
     </fieldset>
   )
 }
@@ -118,7 +137,106 @@ function AziendaCorrente() {
       {puoScrivere && <div className="form-actions"><button className="primary" onClick={salva} disabled={occupato}>Salva</button></div>}
     </div>
     <LogoAzienda puoScrivere={puoScrivere} />
+    <ModuliAttivi />
     </>
+  )
+}
+
+/** Moduli dell'azienda e loro licenza: in sola lettura (li attiva il super-amministratore). */
+function ModuliAttivi() {
+  const { data: moduli, error, loading } = useApi(() => api.get<LicenzaModulo[]>('/azienda/moduli'))
+  return (
+    <div className="card">
+      <h2>Moduli attivi</h2>
+      {error && <Alert>{error}</Alert>}
+      {loading && !moduli ? <Loading /> : moduli && (
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Modulo</th><th>Stato</th><th>Attivo dal</th><th>Scadenza</th><th>Note</th></tr></thead>
+            <tbody>
+              {moduli.map((m) => (
+                <tr key={m.modulo}>
+                  <td>{m.descrizione}</td>
+                  <td>
+                    {!m.licenziabile ? <Badge>sempre incluso</Badge> : m.utilizzabile ? <Badge color="green">attivo</Badge> : m.attivo ? <Badge color="red">scaduto</Badge> : <Badge>non attivo</Badge>}
+                  </td>
+                  <td>{data(m.attivoDal)}</td>
+                  <td>{data(m.scadenza)}</td>
+                  <td className="muted">{m.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="muted" style={{ fontSize: '0.8rem', marginBottom: 0 }}>
+        Un modulo non attivo non compare nel menu e non si usa con nessun ruolo. Per attivarlo rivolgiti a chi amministra il programma.
+      </p>
+    </div>
+  )
+}
+
+/** Licenze dei moduli di un'azienda (super-amministratore): si salvano a parte rispetto ai dati dell'azienda. */
+function LicenzeTenant({ id }: { id: string }) {
+  const { ricaricaTenants } = useTenant()
+  const caricate = useApi(() => api.get<LicenzaModulo[]>(`/admin/tenants/${id}/moduli`), [id])
+  const [righe, setRighe] = useState<LicenzaModulo[] | null>(null)
+  const [origine, setOrigine] = useState(caricate.data)
+  const [messaggio, setMessaggio] = useState<string | null>(null)
+  const { occupato, errore, esegui } = useInvio()
+  if (caricate.data !== origine) {
+    setOrigine(caricate.data)
+    setRighe(caricate.data)
+  }
+  const set = (modulo: string, patch: Partial<LicenzaModulo>) => {
+    setMessaggio(null)
+    setRighe((r) => r && r.map((x) => (x.modulo === modulo ? { ...x, ...patch } : x)))
+  }
+
+  const salva = async () => {
+    if (!righe) return
+    setMessaggio(null)
+    const ok = await esegui(async () => {
+      const salvate = await api.put<LicenzaModulo[]>(`/admin/tenants/${id}/moduli`, righe.filter((r) => r.licenziabile).map((r) => ({
+        modulo: r.modulo, attivo: r.attivo, attivoDal: r.attivoDal || null, scadenza: r.scadenza || null, note: r.note || null,
+      })))
+      setRighe(salvate)
+      // Il menu dipende dai permessi del profilo, che tengono conto dei moduli attivi
+      await ricaricaTenants()
+    })
+    if (ok) setMessaggio('Moduli salvati')
+  }
+
+  return (
+    <div style={{ marginTop: 18 }}>
+      <h3 style={{ margin: '0 0 8px' }}>Moduli</h3>
+      {caricate.error && <Alert>{caricate.error}</Alert>}
+      {errore && <Alert>{errore}</Alert>}
+      {messaggio && <Alert type="success" onClose={() => setMessaggio(null)}>{messaggio}</Alert>}
+      {!righe ? <Loading /> : (
+        <table>
+          <thead><tr><th>Modulo</th><th>Attivo</th><th>Dal</th><th>Scadenza</th><th>Note</th></tr></thead>
+          <tbody>
+            {righe.filter((r) => r.licenziabile).map((r) => (
+              <tr key={r.modulo}>
+                <td>{r.descrizione} {r.attivo && !r.utilizzabile && <Badge color="red">scaduto</Badge>}</td>
+                <td><input type="checkbox" aria-label={`Attivo ${r.descrizione}`} checked={r.attivo} onChange={(e) => set(r.modulo, { attivo: e.target.checked })} /></td>
+                <td><input type="date" aria-label={`Attivo dal ${r.descrizione}`} value={r.attivoDal ?? ''} onChange={(e) => set(r.modulo, { attivoDal: e.target.value || null })} /></td>
+                <td><input type="date" aria-label={`Scadenza ${r.descrizione}`} value={r.scadenza ?? ''} onChange={(e) => set(r.modulo, { scadenza: e.target.value || null })} /></td>
+                <td><input value={r.note ?? ''} maxLength={200} aria-label={`Note ${r.descrizione}`} onChange={(e) => set(r.modulo, { note: e.target.value })} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="muted" style={{ fontSize: '0.8rem' }}>
+        Articoli, clienti e fornitori, Dashboard, Impostazioni azienda e Utenti fanno parte della base e sono sempre attivi.
+        Scadenza vuota = senza scadenza.
+      </p>
+      <div className="form-actions" style={{ marginTop: 0 }}>
+        <button onClick={salva} disabled={occupato || !righe}>Salva moduli</button>
+      </div>
+    </div>
   )
 }
 
@@ -281,6 +399,7 @@ function GestioneTenant() {
               Attiva (se disattivata nessun utente può lavorarci)
             </label>
           )}
+          {!modifica.nuovo && <LicenzeTenant id={modifica.t.id} />}
           <div className="form-actions">
             <button onClick={() => apri(null)}>Annulla</button>
             <button className="primary" onClick={salva} disabled={occupato}>{modifica.nuovo ? 'Crea azienda' : 'Salva'}</button>

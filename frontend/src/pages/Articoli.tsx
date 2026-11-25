@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../api/client'
-import type { Articolo, Impiego, TipoArticolo } from '../api/types'
-import { Alert, Badge, Empty, Field, Loading, Modal, PageHeader, CampoNumero } from '../components/ui'
+import type { Articolo, ConversioneArticolo, ConversioniArticolo, Impiego, TipoArticolo, UnitaMisura } from '../api/types'
+import { Alert, Badge, Empty, Field, Loading, Modal, PageHeader, CampoNumero, Icona } from '../components/ui'
+import { StatoDistintaBadge } from './DistinteBase'
 import { usePuoScrivere, useTenant } from '../context/TenantContext'
 import { etichetta, euro, num, perc } from '../utils/format'
 import { messaggioErrore, useApi, useDebounce, useInvio } from '../utils/useApi'
@@ -160,7 +161,7 @@ export default function Articoli() {
                 {doveUsato.impieghi.map((i) => (
                   <tr key={i.distintaId}>
                     <td>{i.articoloCodice} — {i.articoloDescrizione}</td>
-                    <td>v{i.versione} {i.attiva && <Badge color="green">attiva</Badge>}</td>
+                    <td>v{i.versione} {i.stato ? <StatoDistintaBadge stato={i.stato} /> : i.attiva && <Badge color="green">attiva</Badge>}</td>
                     <td className="num">{num(i.quantita)}</td>
                   </tr>
                 ))}
@@ -178,11 +179,34 @@ function ArticoloForm({ articolo, onClose, onSaved }: { articolo: Articolo; onCl
   const [a, setA] = useState<Articolo>(articolo)
   const { occupato, errore, esegui } = useInvio()
   const set = <K extends keyof Articolo>(k: K, v: Articolo[K]) => setA((prev) => ({ ...prev, [k]: v }))
+  const unita = useApi(() => api.get<UnitaMisura[]>('/unita-misura'))
+  // Conversioni proprie dell'articolo (1 unità = fattore unità base): null finché non sono caricate
+  const [conversioni, setConversioni] = useState<RigaConversione[] | null>(articolo.id ? null : [])
+  const [conversioniModificate, setConversioniModificate] = useState(false)
+  const base = a.unitaMisura || 'PZ'
+
+  useEffect(() => {
+    if (!articolo.id) return
+    api.get<ConversioniArticolo>(`/articoli/${articolo.id}/conversioni`).then((c) => setConversioni(c.conversioni)).catch(() => setConversioni([]))
+  }, [articolo.id])
+
+  const cambiaConversioni = (nuove: RigaConversione[]) => {
+    setConversioni(nuove)
+    setConversioniModificate(true)
+  }
 
   const salva = async () => {
     // Ripulisce anche gli articoli salvati in passato con natura e aliquota > 0
     const body = (a.aliquotaIva ?? ALIQUOTA_PREDEFINITA) > 0 ? { ...a, naturaIva: null } : a
-    const ok = await esegui(() => (a.id ? api.put(`/articoli/${a.id}`, body) : api.post('/articoli', body)))
+    const ok = await esegui(async () => {
+      const salvato = await (a.id ? api.put<Articolo>(`/articoli/${a.id}`, body) : api.post<Articolo>('/articoli', body))
+      // Se poi fallisce il salvataggio delle conversioni, un nuovo tentativo aggiorna l'articolo appena creato
+      if (!a.id && salvato.id) setA((p) => ({ ...p, id: salvato.id }))
+      if (conversioniModificate && conversioni) {
+        await api.put(`/articoli/${salvato.id ?? a.id}/conversioni`, conversioni.filter((c) => c.unita || c.fattore))
+        setConversioniModificate(false)
+      }
+    })
     if (ok) onSaved()
   }
 
@@ -213,7 +237,14 @@ function ArticoloForm({ articolo, onClose, onSaved }: { articolo: Articolo; onCl
           </select>
         </Field>
         <Field label="Unità di misura">
-          <input value={a.unitaMisura} onChange={(e) => set('unitaMisura', e.target.value.toUpperCase())} placeholder="PZ" maxLength={10} title="Vuoto = PZ" />
+          <select value={a.unitaMisura === 'PZ' ? '' : a.unitaMisura} onChange={(e) => set('unitaMisura', e.target.value)}
+            title="Unità base: giacenze e movimenti sono sempre in questa unità. Non si cambia più dopo i primi movimenti o se l'articolo è in una distinta">
+            <option value="">PZ (predefinita)</option>
+            {unita.data?.filter((u) => u.codice !== 'PZ' && (u.attivo || u.codice === a.unitaMisura)).map((u) => (
+              <option key={u.codice} value={u.codice}>{u.codice} — {u.descrizione}</option>
+            ))}
+            {a.unitaMisura && a.unitaMisura !== 'PZ' && unita.data && !unita.data.some((u) => u.codice === a.unitaMisura) && <option value={a.unitaMisura}>{a.unitaMisura}</option>}
+          </select>
         </Field>
       </div>
       <div className="grid" style={{ marginTop: 12 }}>
@@ -261,6 +292,15 @@ function ArticoloForm({ articolo, onClose, onSaved }: { articolo: Articolo; onCl
           <textarea value={a.note ?? ''} onChange={(e) => set('note', e.target.value)} />
         </Field>
       </div>
+      {a.tipo !== 'SERVIZIO' && (
+        <ConversioniArticoloView
+          base={base}
+          righe={conversioni}
+          unita={(unita.data ?? []).filter((u) => u.codice !== base)}
+          onChange={cambiaConversioni}
+          puoScrivere={puoScrivere}
+        />
+      )}
       </fieldset>
       <div className="form-actions">
         {a.id && puoScrivere && (
@@ -274,5 +314,58 @@ function ArticoloForm({ articolo, onClose, onSaved }: { articolo: Articolo; onCl
         </button>)}
       </div>
     </Modal>
+  )
+}
+
+type RigaConversione = Omit<ConversioneArticolo, 'fattore'> & { fattore: number | null }
+
+/** Conversioni proprie dell'articolo: 1 unità indicata = fattore unità base (es. 1 CF = 12 PZ). */
+function ConversioniArticoloView({ base, righe, unita, onChange, puoScrivere }: {
+  base: string
+  righe: RigaConversione[] | null
+  unita: UnitaMisura[]
+  onChange: (r: RigaConversione[]) => void
+  puoScrivere: boolean
+}) {
+  const setRiga = (i: number, patch: Partial<RigaConversione>) => onChange((righe ?? []).map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  return (
+    <div style={{ marginTop: 16 }}>
+      <div className="card-header">
+        <h3 style={{ margin: 0 }}>Conversioni dell'articolo</h3>
+        {puoScrivere && righe && <button className="small" onClick={() => onChange([...righe, { unita: '', fattore: null, note: '' }])}>+ Aggiungi conversione</button>}
+      </div>
+      {righe == null ? <Loading /> : righe.length === 0 ? (
+        <p className="muted" style={{ fontSize: '0.8rem', margin: '4px 0' }}>
+          Nessuna conversione propria. Serve per scrivere le quantità delle distinte in un'altra unità, non coperta dalle
+          conversioni generali (per esempio 1 CF = 12 {base}).
+        </p>
+      ) : (
+        <table>
+          <thead>
+            <tr><th className="num" style={{ width: 30 }}></th><th>Unità</th><th className="num">Vale ({base})</th><th>Note</th>{puoScrivere && <th></th>}</tr>
+          </thead>
+          <tbody>
+            {righe.map((r, i) => (
+              <tr key={i}>
+                <td className="num muted">1</td>
+                <td>
+                  <select value={r.unita} aria-label="Unità della conversione" onChange={(e) => setRiga(i, { unita: e.target.value })}>
+                    <option value="">Seleziona…</option>
+                    {unita.filter((u) => u.codice === r.unita || (u.attivo && !righe.some((x) => x.unita === u.codice))).map((u) => (
+                      <option key={u.codice} value={u.codice}>{u.codice} — {u.descrizione}</option>
+                    ))}
+                  </select>
+                </td>
+                <td><CampoNumero facoltativo min="0" step="0.000001" aria-label={`Quantità in ${base}`} placeholder="es. 12" value={r.fattore} onChange={(v) => setRiga(i, { fattore: v })} /></td>
+                <td><input value={r.note ?? ''} maxLength={200} aria-label="Note della conversione" onChange={(e) => setRiga(i, { note: e.target.value })} /></td>
+                {puoScrivere && (
+                  <td><button className="danger small" onClick={() => onChange(righe.filter((_, j) => j !== i))} aria-label="Elimina conversione" title="Elimina"><Icona nome="elimina" /></button></td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
   )
 }

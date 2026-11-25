@@ -23,10 +23,10 @@ Il backend (Spring Boot) deve girare su `localhost:8080`: la configurazione è i
 | `src/api/types.ts` | Tipi TypeScript, specchio dei DTO del backend: vanno aggiornati quando cambia un DTO |
 | `src/context/TenantContext.tsx` | Azienda (tenant) selezionata in alto a destra. Cambiandola le pagine si ricaricano |
 | `src/components/` | `Layout` (menu e barra) e i componenti base in `ui.tsx` (Modal, Tabs, Field, Alert, Badge…) |
-| `src/pages/` | Una pagina per modulo: articoli, clienti/fornitori, distinta base, processi, magazzino, offerte, ordini clienti, DDT, fatture, prima nota, contabilità, impostazioni, utenti e registro attività, più login e cambio password |
+| `src/pages/` | Una pagina per modulo: articoli, unità di misura, clienti/fornitori, distinta base, ordini di produzione, processi, magazzino, offerte, ordini clienti, DDT, fatture, prima nota, contabilità, impostazioni, utenti e registro attività, più login e cambio password |
 | `src/components/Vendite.tsx` | Parti comuni dei documenti di vendita: editor delle righe, totali, stati |
 | `src/utils/moduli.ts` | Menu e modulo di permesso di ogni pagina (un solo punto per menu e pagine protette) |
-| `src/utils/` | Formattazione (`format.ts`) e hook comuni (`useApi.ts`) |
+| `src/utils/` | Formattazione (`format.ts`), hook comuni (`useApi.ts`), etichette dei campi (`campi.ts`), unità ammesse per articolo (`unita.ts`), tema (`tema.ts`) |
 
 ## Convenzioni
 
@@ -45,6 +45,11 @@ Il backend (Spring Boot) deve girare su `localhost:8080`: la configurazione è i
   valore, così si scrive sopra lo 0; si può svuotare mentre si digita, e all'uscita un campo vuoto vale 0 (`null` con
   `facoltativo`). Inoltre la rotellina del mouse non cambia il valore per errore.
 - **Icone**: usa `<Icona nome="...">` di `ui.tsx`, mai emoji o simboli Unicode.
+- **Colori e tema scuro**: nei componenti e in `index.css` usa solo le variabili (`var(--c-...)`, `var(--b-...)`), mai colori
+  scritti a mano: i valori del tema scuro sono nel blocco `:root[data-tema='scuro']` di `index.css`. Un colore nuovo va
+  definito in tutti e due i blocchi. Il tema (Chiaro / Scuro / Come il sistema) si sceglie nel menu dell'utente,
+  resta nel browser (`localStorage`, chiave `sga-tema`) e si applica con `data-tema` su `<html>` (`utils/tema.ts`; lo
+  script in `index.html` lo applica prima del primo disegno). Menu laterale, Dashboard e accesso sono scuri in entrambi.
 - **Niente dati precompilati**: i moduli nuovi partono vuoti, con un segnaposto (`placeholder`) che mostra un esempio
   o il valore applicato se il campo resta vuoto (UM vuota = PZ, aliquota vuota = 22%, nazione vuota = IT, importo
   di incasso o pagamento vuoto = intero residuo). Un campo numerico a 0 si mostra vuoto, con segnaposto "0".
@@ -52,6 +57,12 @@ Il backend (Spring Boot) deve girare su `localhost:8080`: la configurazione è i
   nei browser recenti la tendina ha lo stile del gestionale, negli altri resta quella di sistema con la nostra freccia.
 - **Numeri e date**: usa sempre `euro()`, `num()`, `data()` e `durata()` di `format.ts`. Gli importi hanno sempre il separatore delle migliaia (`9.230,00 €`).
 - **Calcoli**: i totali li calcola il backend. I calcoli lato client servono solo come anteprima, per esempio in una fattura in bozza.
+
+## Documenti con stato
+
+Distinte (bozza / attiva / obsoleta) e ordini di produzione (bozza / confermato / stornato): si modifica solo la bozza.
+Sulle altre versioni i campi stanno in un `fieldset` disabilitato e i pulsanti di modifica non si mostrano. I movimenti
+di magazzino non si cancellano: si stornano (`POST /magazzino/movimenti/{id}/storno`).
 
 ## Logo – "Sole a righe"
 

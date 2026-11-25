@@ -1,10 +1,22 @@
 import { useNavigate } from 'react-router'
 import { api } from '../api/client'
-import type { DistintaSintesi } from '../api/types'
+import type { DistintaSintesi, StatoDistinta } from '../api/types'
 import { Alert, Badge, Empty, Loading, PageHeader } from '../components/ui'
 import { usePuoScrivere } from '../context/TenantContext'
 import { useApi } from '../utils/useApi'
 import { TipoArticoloBadge } from './Articoli'
+
+const STATI_DISTINTA: Record<StatoDistinta, [string, string]> = {
+  BOZZA: ['orange', 'bozza'],
+  RILASCIATA: ['green', 'attiva'],
+  OBSOLETA: ['', 'obsoleta'],
+}
+
+/** Stato della versione: bozza (si modifica), attiva (rilasciata, una per articolo), obsoleta (sostituita). */
+export function StatoDistintaBadge({ stato }: { stato: StatoDistinta }) {
+  const [colore, testo] = STATI_DISTINTA[stato]
+  return <Badge color={colore}>{testo}</Badge>
+}
 
 export default function DistinteBase() {
   const puoScrivere = usePuoScrivere('DISTINTA_BASE')
@@ -47,7 +59,7 @@ export default function DistinteBase() {
                     <td>v{d.versione}</td>
                     <td className="num">{d.numeroComponenti}</td>
                     <td className="num">{d.numeroFasi || <span className="muted">—</span>}</td>
-                    <td>{d.attiva ? <Badge color="green">attiva</Badge> : <Badge>non attiva</Badge>}</td>
+                    <td><StatoDistintaBadge stato={d.stato ?? (d.attiva ? 'RILASCIATA' : 'BOZZA')} /></td>
                   </tr>
                 ))}
               </tbody>

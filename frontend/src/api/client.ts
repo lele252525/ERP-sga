@@ -52,7 +52,7 @@ export function setToken(token: string | null) {
 export type EventoSessione =
   | { tipo: 'sessione-terminata'; codice: string; messaggio: string }
   | { tipo: 'cambio-password' }
-  /** 403 PERMESSO_NEGATO: il ruolo può essere cambiato nel frattempo, il profilo va riletto */
+  /** 403 PERMESSO_NEGATO o MODULO_NON_ATTIVO: ruolo o moduli possono essere cambiati nel frattempo, il profilo va riletto */
   | { tipo: 'permesso-negato' }
 
 const ascoltatori = new Set<(e: EventoSessione) => void>()
@@ -116,7 +116,7 @@ function gestisciErrore(path: string, errore: ApiError) {
     notifica({ tipo: 'sessione-terminata', codice: errore.codice ?? 'NON_AUTENTICATO', messaggio: errore.message })
   } else if (errore.status === 403 && errore.codice === 'CAMBIO_PASSWORD_RICHIESTO') {
     notifica({ tipo: 'cambio-password' })
-  } else if (errore.status === 403 && errore.codice === 'PERMESSO_NEGATO' && !path.startsWith('/auth/')) {
+  } else if (errore.status === 403 && (errore.codice === 'PERMESSO_NEGATO' || errore.codice === 'MODULO_NON_ATTIVO') && !path.startsWith('/auth/')) {
     notifica({ tipo: 'permesso-negato' })
   }
 }

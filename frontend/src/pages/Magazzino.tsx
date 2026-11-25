@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { api } from '../api/client'
-import type { Articolo, CausaleMovimento, Deposito, Giacenza, Movimento, TipoMovimento } from '../api/types'
-import { Alert, Badge, Empty, Field, Loading, Modal, PageHeader, Tabs, Icona, CampoNumero } from '../components/ui'
-import { usePuoScrivere } from '../context/TenantContext'
+import { Link } from 'react-router'
+import type { Articolo, CausaleMovimento, Deposito, DifferenzaMagazzino, Giacenza, Impegno, Movimento, TipoMovimento } from '../api/types'
+import { Alert, Badge, Empty, Field, Loading, Modal, PageHeader, Tabs, CampoNumero } from '../components/ui'
+import { usePuoScrivere, useTenant } from '../context/TenantContext'
 import { data, etichetta, euro, inizioAnno, num, oggi } from '../utils/format'
-import { messaggioErrore, useApi, useDebounce, useInvio } from '../utils/useApi'
+import { useApi, useDebounce, useInvio } from '../utils/useApi'
 import { TipoArticoloBadge } from './Articoli'
 
 type Tab = 'giacenze' | 'movimenti' | 'inventario' | 'depositi'
@@ -82,6 +83,9 @@ function Giacenze({ depositi }: { depositi: Deposito[] }) {
     [depositoId, soloSottoScorta, qFiltro],
   )
   const valore = righe?.reduce((s, g) => s + g.valore, 0) ?? 0
+  const [impegni, setImpegni] = useState<Giacenza | null>(null)
+  // Controllo di coerenza tra saldi e movimenti: in condizioni normali non trova nulla
+  const differenze = useApi(() => api.get<DifferenzaMagazzino[]>('/magazzino/riconciliazione')).data
 
   return (
     <div className="card">
@@ -91,6 +95,13 @@ function Giacenze({ depositi }: { depositi: Deposito[] }) {
         <label className="check"><input type="checkbox" checked={soloSottoScorta} onChange={(e) => setSoloSottoScorta(e.target.checked)} /> Solo sotto scorta</label>
       </div>
       {error && <Alert>{error}</Alert>}
+      {differenze && differenze.length > 0 && (
+        <Alert type="warning">
+          Il controllo di coerenza ha trovato {differenze.length === 1 ? 'un saldo che non coincide' : `${differenze.length} saldi che non coincidono`} con i movimenti
+          ({differenze.slice(0, 5).map((d) => `${d.codice}${d.depositoId ? '' : ' (tutti i depositi)'}: registrato ${num(d.registrato)}, dai movimenti ${num(d.calcolato)}`).join('; ')}
+          {differenze.length > 5 ? '; …' : ''}). Segnalalo all'assistenza.
+        </Alert>
+      )}
       {loading && !righe ? <Loading /> : righe && righe.length > 0 ? (
         <div className="table-wrap">
           <table>
@@ -100,11 +111,11 @@ function Giacenze({ depositi }: { depositi: Deposito[] }) {
                 <th>Descrizione</th>
                 <th>Tipo</th>
                 <th className="num">Giacenza</th>
-                <th className="num" title="Quantità ancora da consegnare sugli ordini clienti aperti">Impegnato</th>
+                <th className="num" title="Ordini clienti ancora da consegnare e componenti degli ordini di produzione in bozza">Impegnato</th>
                 <th className="num" title="Giacenza meno impegnato">Disponibile</th>
                 <th className="num">Scorta minima</th>
-                <th className="num">Costo unit.</th>
-                <th className="num">Valore</th>
+                <th className="num" title="Costo medio ponderato (prezzo d'acquisto dell'articolo se non ci sono ancora carichi)">Costo medio</th>
+                <th className="num" title="Giacenza per costo medio">Valore</th>
               </tr>
             </thead>
             <tbody>
@@ -114,10 +125,14 @@ function Giacenze({ depositi }: { depositi: Deposito[] }) {
                   <td>{g.descrizione} {g.sottoScorta && <Badge color="red">sotto scorta</Badge>}</td>
                   <td><TipoArticoloBadge tipo={g.tipo} /></td>
                   <td className={`num ${g.giacenza < 0 || g.sottoScorta ? 'neg' : ''}`}>{num(g.giacenza)} {g.unitaMisura}</td>
-                  <td className="num muted">{g.impegnato ? num(g.impegnato) : ''}</td>
+                  <td className="num muted">
+                    {g.impegnato ? (
+                      <button className="link small" title="Vedi chi impegna la merce" onClick={() => setImpegni(g)}>{num(g.impegnato)}</button>
+                    ) : ''}
+                  </td>
                   <td className={`num ${(g.disponibile ?? 0) < 0 ? 'neg' : ''}`} title={(g.disponibile ?? 0) < 0 ? 'Gli ordini aperti superano la giacenza' : undefined}>{g.disponibile != null ? num(g.disponibile) : ''}</td>
                   <td className="num">{num(g.scortaMinima)}</td>
-                  <td className="num">{euro(g.costoUnitario)}</td>
+                  <td className="num" title={g.ultimoCostoAcquisto != null ? `Ultimo acquisto: ${euro(g.ultimoCostoAcquisto)}` : "Nessun carico d'acquisto"}>{euro(g.costoUnitario)}</td>
                   <td className="num">{euro(g.valore)}</td>
                 </tr>
               ))}
@@ -131,31 +146,100 @@ function Giacenze({ depositi }: { depositi: Deposito[] }) {
           </table>
         </div>
       ) : <Empty>Nessun articolo</Empty>}
+      {impegni && <ImpegniModal giacenza={impegni} depositoId={depositoId} onClose={() => setImpegni(null)} />}
     </div>
+  )
+}
+
+/** Documenti che impegnano un articolo (nel deposito filtrato o in tutti). */
+function ImpegniModal({ giacenza, depositoId, onClose }: { giacenza: Giacenza; depositoId: string; onClose: () => void }) {
+  const { permesso } = useTenant()
+  const { data: righe, error, loading } = useApi(() => api.get<Impegno[]>('/magazzino/impegni', { articoloId: giacenza.articoloId, depositoId }))
+  // Collegamento al documento solo se il ruolo può aprirlo
+  const percorso = (i: Impegno) =>
+    i.fonteTipo === 'ORDINE_CLIENTE'
+      ? (permesso('VENDITE') !== 'NESSUNO' ? `/ordini-clienti/${i.fonteId}` : null)
+      : (permesso('PRODUZIONE') !== 'NESSUNO' ? `/produzione/${i.fonteId}` : null)
+  return (
+    <Modal title={`Impegni di ${giacenza.codice}`} onClose={onClose}>
+      {error && <Alert>{error}</Alert>}
+      {loading && !righe ? <Loading /> : righe && righe.length > 0 ? (
+        <table>
+          <thead><tr><th>Documento</th><th>Deposito</th><th>Data prevista</th><th className="num">Quantità</th></tr></thead>
+          <tbody>
+            {righe.map((i) => {
+              const p = percorso(i)
+              const testo = i.riferimento ?? (i.fonteTipo === 'ORDINE_CLIENTE' ? 'Ordine cliente' : 'Ordine di produzione')
+              return (
+                <tr key={i.id}>
+                  <td>{p ? <Link to={p}>{testo}</Link> : testo}</td>
+                  <td>{i.depositoCodice}</td>
+                  <td>{data(i.dataPrevista)}</td>
+                  <td className="num">{num(i.quantita)} {i.unitaMisura}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      ) : <Empty>Nessun impegno</Empty>}
+      <p className="muted" style={{ fontSize: '0.8rem' }}>
+        Impegnano la merce le righe degli ordini clienti ancora da consegnare e i componenti degli ordini di produzione in bozza.
+      </p>
+    </Modal>
   )
 }
 
 // ------------------------------------------------------------------ movimenti
 
+/** Si stornano a mano solo i movimenti manuali mai stornati; quelli dei documenti si annullano dal documento. */
+const stornabile = (m: Movimento) =>
+  !m.stornoDiId && !m.stornatoDaId && !m.fatturaId && !m.ddtId && !m.ordineProduzioneId && !m.causale.startsWith('PRODUZIONE')
+
+function StornoMovimento({ movimento: m, onClose, onStornato }: { movimento: Movimento; onClose: () => void; onStornato: () => void }) {
+  const [note, setNote] = useState('')
+  const { occupato, errore, esegui } = useInvio()
+  const storna = async () => {
+    if (await esegui(() => api.post(`/magazzino/movimenti/${m.id}/storno`, { note: note.trim() || null }))) onStornato()
+  }
+  return (
+    <Modal title="Storno del movimento" onClose={onClose}>
+      {errore && <Alert>{errore}</Alert>}
+      <p style={{ marginTop: 0 }}>
+        {etichetta(m.causale)} del {data(m.data)}: <strong>{m.tipo === 'CARICO' ? '+' : '−'}{num(m.quantita)} {m.unitaMisura}</strong> di {m.articoloCodice} — {m.articoloDescrizione} ({m.depositoCodice}).
+      </p>
+      <p className="muted">
+        I movimenti non si cancellano: il programma registra il movimento opposto, con la stessa data e la stessa quantità, e la
+        giacenza torna com'era. Entrambi restano nell'elenco. Uno storno non si storna: se annulli per errore, registra di nuovo il movimento.
+      </p>
+      <Field label="Motivo (facoltativo)">
+        <input value={note} maxLength={500} placeholder="es. quantità sbagliata" onChange={(e) => setNote(e.target.value)} autoFocus />
+      </Field>
+      <div className="form-actions">
+        <button onClick={onClose}>Annulla</button>
+        <button className="danger" onClick={storna} disabled={occupato}>Storna movimento</button>
+      </div>
+    </Modal>
+  )
+}
+
 function Movimenti({ depositi }: { depositi: Deposito[] }) {
   const puoScrivere = usePuoScrivere('MAGAZZINO')
+  const vedeProduzione = useTenant().permesso('PRODUZIONE') !== 'NESSUNO'
   const [dal, setDal] = useState(inizioAnno())
   const [al, setAl] = useState(oggi())
   const [depositoId, setDepositoId] = useState('')
   const [errore, setErrore] = useState<string | null>(null)
+  const [daStornare, setDaStornare] = useState<Movimento | null>(null)
   const { data: righe, error, loading, reload } = useApi(
     () => api.get<Movimento[]>('/magazzino/movimenti', { dal, al, depositoId }),
     [dal, al, depositoId],
   )
 
-  const elimina = async (m: Movimento) => {
-    if (!confirm(`Eliminare il movimento di ${m.articoloCodice} del ${data(m.data)}?`)) return
-    try {
-      await api.del(`/magazzino/movimenti/${m.id}`)
-      reload()
-    } catch (e) {
-      setErrore(messaggioErrore(e))
-    }
+  // Gli id dei movimenti non si mostrano: lo storno si collega al movimento con data e quantità
+  const perId = new Map(righe?.map((m) => [m.id, m]))
+  const descrivi = (id: number) => {
+    const m = perId.get(id)
+    return m ? `del ${data(m.data)} (${m.tipo === 'CARICO' ? '+' : '−'}${num(m.quantita)})` : 'fuori dal periodo mostrato'
   }
 
   return (
@@ -166,6 +250,16 @@ function Movimenti({ depositi }: { depositi: Deposito[] }) {
         <Field label="Deposito"><SelectDeposito depositi={depositi} value={depositoId} onChange={setDepositoId} /></Field>
       </div>
       {(error || errore) && <Alert onClose={() => setErrore(null)}>{error || errore}</Alert>}
+      {daStornare && (
+        <StornoMovimento
+          movimento={daStornare}
+          onClose={() => setDaStornare(null)}
+          onStornato={() => {
+            setDaStornare(null)
+            reload()
+          }}
+        />
+      )}
       {loading && !righe ? <Loading /> : righe && righe.length > 0 ? (
         <div className="table-wrap">
           <table>
@@ -187,15 +281,24 @@ function Movimenti({ depositi }: { depositi: Deposito[] }) {
                   <td>{data(m.data)}</td>
                   <td>{m.articoloCodice} — {m.articoloDescrizione}</td>
                   <td>{m.depositoCodice}</td>
-                  <td>{etichetta(m.causale)}</td>
+                  <td>
+                    {etichetta(m.causale)}{' '}
+                    {m.stornatoDaId && <span title={`Annullato dallo storno ${descrivi(m.stornatoDaId)}`}><Badge>stornato</Badge></span>}
+                    {m.stornoDiId && <span title={`Annulla il movimento ${descrivi(m.stornoDiId)}`}><Badge color="orange">storno</Badge></span>}
+                  </td>
                   <td className={`num ${m.tipo === 'CARICO' ? 'pos' : 'neg'}`}>
                     {m.tipo === 'CARICO' ? '+' : '−'}{num(m.quantita)} {m.unitaMisura}
                   </td>
                   <td className="num">{euro(m.costoUnitario)}</td>
-                  <td className="muted">{m.riferimento}</td>
+                  <td className="muted">
+                    {m.riferimento}
+                    {m.ordineProduzioneId && vedeProduzione && (
+                      <div style={{ fontSize: '0.75rem' }}><Link to={`/produzione/${m.ordineProduzioneId}`}>ordine di produzione</Link></div>
+                    )}
+                  </td>
                   <td>
-                    {puoScrivere && !m.fatturaId && !m.ddtId && !m.causale.startsWith('PRODUZIONE') && (
-                      <button className="danger small" onClick={() => elimina(m)} aria-label="Elimina" title="Elimina"><Icona nome="elimina" /></button>
+                    {puoScrivere && stornabile(m) && (
+                      <button className="small" onClick={() => setDaStornare(m)} title="Annulla il movimento registrando quello opposto">Storna</button>
                     )}
                   </td>
                 </tr>
@@ -231,7 +334,7 @@ function NuovoMovimento({ depositi, onClose, onSaved }: { depositi: Deposito[]; 
         articoloId: m.articoloId ? Number(m.articoloId) : null,
         depositoId: m.depositoId ? Number(m.depositoId) : null,
         tipo: versoObbligato ?? m.tipo,
-        costoUnitario: m.costoUnitario === '' ? null : m.costoUnitario,
+        costoUnitario: m.costoUnitario === '' || (versoObbligato ?? m.tipo) === 'SCARICO' ? null : m.costoUnitario,
       }),
     )
     if (ok) onSaved()
@@ -263,8 +366,11 @@ function NuovoMovimento({ depositi, onClose, onSaved }: { depositi: Deposito[]; 
         </Field>
         <Field label="Data"><input type="date" value={m.data} onChange={(e) => setM({ ...m, data: e.target.value })} /></Field>
         <Field label="Quantità *"><CampoNumero min="0" step="0.0001" value={m.quantita} onChange={(v) => setM({ ...m, quantita: v })} /></Field>
-        <Field label="Costo unitario (vuoto = costo articolo)">
-          <CampoNumero facoltativo min="0" step="0.0001" value={m.costoUnitario === '' ? null : m.costoUnitario} onChange={(v) => setM({ ...m, costoUnitario: v ?? '' })} />
+        <Field label="Costo unitario (solo carichi)">
+          <CampoNumero facoltativo min="0" step="0.0001" disabled={(versoObbligato ?? m.tipo) === 'SCARICO'}
+            placeholder={(versoObbligato ?? m.tipo) === 'SCARICO' ? 'costo medio' : 'vuoto = costo medio'}
+            title="Negli scarichi la merce esce sempre al costo medio. Nei carichi, se vuoto, vale il costo medio (o il costo d'acquisto per un articolo mai movimentato)"
+            value={m.costoUnitario === '' ? null : m.costoUnitario} onChange={(v) => setM({ ...m, costoUnitario: v ?? '' })} />
         </Field>
         <Field label="Riferimento (es. DDT n. 123)"><input value={m.riferimento} placeholder="es. DDT n. 123 del 15/11" onChange={(e) => setM({ ...m, riferimento: e.target.value })} /></Field>
       </div>

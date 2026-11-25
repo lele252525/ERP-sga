@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
-import type { AnalisiCosti, AnalisiFabbisogni, AnalisiTempi, Articolo, Lavorazione, Deposito, Distinta, DistintaFase, DistintaRiga, DistintaSintesi, EsitoProduzione, Esplosione, Fabbisogno, NodoEsplosione, Processo } from '../api/types'
+import type { AnalisiCosti, AnalisiFabbisogni, AnalisiTempi, Articolo, ConversioneUnita, ConversioniArticolo, Lavorazione, Deposito, Distinta, DistintaFase, DistintaRiga, DistintaSintesi, EsitoProduzione, Esplosione, Fabbisogno, NodoEsplosione, PoliticaCosto, Processo, StatoDistinta, Tenant } from '../api/types'
 import { Alert, Badge, Empty, Field, Loading, Modal, PageHeader, Tabs, Icona, CampoNumero } from '../components/ui'
-import { durata, euro, num, oggi } from '../utils/format'
+import { dataOra, durata, euro, num, oggi } from '../utils/format'
+import { unitaAmmesse } from '../utils/unita'
+import { StatoDistintaBadge } from './DistinteBase'
 import { messaggioErrore, useApi, useDebounce, useInvio } from '../utils/useApi'
 import { TipoArticoloBadge } from './Articoli'
-import { usePuoScrivere } from '../context/TenantContext'
+import { usePuoScrivere, useTenant } from '../context/TenantContext'
 
 type Tab = 'struttura' | 'esplosione' | 'costi' | 'tempi' | 'fabbisogni'
 
-const vuota = (): Distinta => ({ articoloId: null, descrizione: '', attiva: true, note: '', lottoStandard: null, righe: [], fasi: [] })
-const rigaVuota = (): DistintaRiga => ({ componenteId: null, quantita: 0, scartoPercentuale: 0, note: '' })
+// Una distinta nuova nasce sempre in bozza: si mette in uso con "Attiva questa versione"
+const vuota = (): Distinta => ({ articoloId: null, descrizione: '', note: '', lottoStandard: null, righe: [], fasi: [] })
+const rigaVuota = (): DistintaRiga => ({ componenteId: null, unitaMisura: null, quantita: 0, scartoPercentuale: 0, note: '' })
 const faseVuota = (): DistintaFase => ({ processoId: null, descrizione: '', tempoAttrezzaggio: 0, tempoCiclo: 0, note: '' })
 
 /**
@@ -52,6 +55,9 @@ export default function DistintaDettaglio() {
   if (nuova && !puoScrivere) return <Alert type="warning">Il tuo ruolo consente solo la consultazione delle distinte base.</Alert>
 
   const titolo = nuova ? 'Nuova distinta base' : `Distinta ${distinta.articoloCodice} v${distinta.versione}`
+  // Solo la bozza si modifica e si elimina; la versione attiva (rilasciata) e le obsolete restano come sono
+  const stato = distinta.stato ?? (distinta.attiva ? 'RILASCIATA' : 'BOZZA')
+  const bozza = nuova || stato === 'BOZZA'
 
   const esegui = async (azione: () => Promise<unknown>, ok: string) => {
     setMessaggio(null)
@@ -88,23 +94,30 @@ export default function DistintaDettaglio() {
   }
 
   // La nuova versione copia componenti e ciclo, senza gli id delle righe della versione di partenza
-  const nuovaVersione = () =>
-    esegui(async () => {
-      const copia = perInvio({
-        ...distinta,
-        id: undefined,
-        attiva: false,
-        righe: distinta.righe.map((r) => ({ ...r, id: undefined })),
-        fasi: distinta.fasi?.map((f) => ({ ...f, id: undefined })),
-      })
-      const creata = await api.post<Distinta>('/distinte-base', copia)
+  // La copia la fa il server (componenti e ciclo della versione salvata): nasce in bozza
+  const nuovaVersione = async () => {
+    if (modificata && !confirm('La nuova versione copia la distinta salvata: le modifiche non salvate non vengono riportate. Continuare?')) return
+    await esegui(async () => {
+      const creata = await api.post<Distinta>(`/distinte-base/${distinta.id}/nuova-versione`)
       navigate(`/distinte-base/${creata.id}`)
-    }, 'Creata una nuova versione (non attiva)')
+    }, 'Creata una nuova versione in bozza: modificala e poi premi Attiva questa versione')
+  }
 
-  const attiva = () => esegui(async () => setDistinta(await api.post<Distinta>(`/distinte-base/${distinta.id}/attiva`)), 'Versione attivata')
+  const attiva = async () => {
+    if (modificata && !confirm('Ci sono modifiche non salvate: si attiva la versione salvata. Continuare?')) return
+    await esegui(async () => {
+      setDistinta(await api.post<Distinta>(`/distinte-base/${distinta.id}/rilascia`))
+      setModificata(false)
+    }, 'Versione attivata: è quella usata da costi e produzione')
+  }
+
+  const togliDallUso = async () => {
+    if (!confirm(`Togliere dall'uso la versione ${distinta.versione}? Diventa obsoleta e ${distinta.articoloCodice} resta senza distinta attiva: non si potrà produrre finché non attivi una versione.`)) return
+    await esegui(async () => setDistinta(await api.post<Distinta>(`/distinte-base/${distinta.id}/obsoleta`)), 'Versione tolta dall\'uso (obsoleta)')
+  }
 
   const elimina = async () => {
-    if (!confirm('Eliminare questa distinta base?')) return
+    if (!confirm('Eliminare questa bozza della distinta base?')) return
     await esegui(async () => {
       await api.del(`/distinte-base/${distinta.id}`)
       navigate('/distinte-base')
@@ -115,12 +128,21 @@ export default function DistintaDettaglio() {
     <>
       <PageHeader title={titolo} subtitle={distinta.articoloDescrizione ?? 'Definisci i componenti necessari per produrre 1 unità'}>
         <button onClick={() => navigate('/distinte-base')}><Icona nome="indietro" /> Elenco</button>
-        {puoScrivere && !nuova && !distinta.attiva && <button onClick={attiva} disabled={occupato}>Attiva questa versione</button>}
+        {puoScrivere && !nuova && stato !== 'RILASCIATA' && <button onClick={attiva} disabled={occupato}>Attiva questa versione</button>}
+        {puoScrivere && !nuova && stato === 'RILASCIATA' && <button onClick={togliDallUso} disabled={occupato}>Togli dall'uso</button>}
         {puoScrivere && !nuova && <button onClick={nuovaVersione} disabled={occupato}>Salva come nuova versione</button>}
-        {puoScrivere && !nuova && <button className="danger" onClick={elimina} disabled={occupato}>Elimina</button>}
+        {puoScrivere && bozza && !nuova && <button className="danger" onClick={elimina} disabled={occupato}>Elimina</button>}
       </PageHeader>
       {errore && <Alert onClose={() => setErrore(null)}>{errore}</Alert>}
       {messaggio && <Alert type="success" onClose={() => setMessaggio(null)}>{messaggio}</Alert>}
+      {!nuova && !bozza && (
+        <Alert type="info">
+          {stato === 'RILASCIATA'
+            ? <>Versione attiva{distinta.rilasciataIl ? ` dal ${dataOra(distinta.rilasciataIl)}` : ''}{distinta.rilasciataDa ? ` (${distinta.rilasciataDa})` : ''}: è quella usata da costi e produzione e non si modifica.</>
+            : <>Versione obsoleta: resta nello storico e non si modifica.</>}
+          {puoScrivere && ' Per cambiarla premi Salva come nuova versione: la copia nasce in bozza.'}
+        </Alert>
+      )}
 
       {!nuova && (
         <Tabs<Tab>
@@ -145,20 +167,49 @@ export default function DistintaDettaglio() {
           onSalva={salva}
           occupato={occupato}
           onCostoAggiornato={costoAggiornato}
-          solaLettura={!puoScrivere}
+          solaLettura={!puoScrivere || !bozza}
+          stato={nuova ? null : stato}
         />
       )}
       {tab === 'esplosione' && distinta.id && <EsplosioneView id={distinta.id} />}
       {tab === 'costi' && distinta.id && <CostiView id={distinta.id} lotto={distinta.lottoStandard ?? 1} />}
       {tab === 'tempi' && distinta.id && <TempiView id={distinta.id} lotto={distinta.lottoStandard ?? 1} />}
-      {tab === 'fabbisogni' && distinta.id && <FabbisogniView id={distinta.id} />}
+      {tab === 'fabbisogni' && distinta.id && <FabbisogniView id={distinta.id} attiva={stato === 'RILASCIATA'} />}
     </>
   )
 }
 
 // ------------------------------------------------------------------ struttura
 
-function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, onCostoAggiornato, solaLettura }: {
+const POLITICHE: Record<PoliticaCosto, string> = {
+  ANAGRAFICA: "il prezzo d'acquisto dell'articolo",
+  ULTIMO_ACQUISTO: "il costo dell'ultimo acquisto (o il prezzo d'acquisto dell'articolo, se manca)",
+  MEDIO_PONDERATO: "il costo medio di magazzino (o il prezzo d'acquisto dell'articolo, se manca)",
+}
+
+/** Conversioni proprie dei componenti usati nelle righe, lette una volta per articolo. */
+function useConversioniComponenti(ids: (number | null)[]) {
+  const [mappa, setMappa] = useState<Record<number, ConversioniArticolo['conversioni']>>({})
+  const mancanti = [...new Set(ids.filter((id): id is number => id != null && !(id in mappa)))]
+  const chiave = mancanti.join(',')
+  useEffect(() => {
+    if (!chiave) return
+    let annullato = false
+    Promise.all(
+      chiave.split(',').map((id) =>
+        api.get<ConversioniArticolo>(`/articoli/${id}/conversioni`).then((c) => [Number(id), c.conversioni] as const).catch(() => [Number(id), []] as const),
+      ),
+    ).then((lette) => {
+      if (!annullato) setMappa((m) => ({ ...m, ...Object.fromEntries(lette) }))
+    })
+    return () => {
+      annullato = true
+    }
+  }, [chiave])
+  return mappa
+}
+
+function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, onCostoAggiornato, solaLettura, stato }: {
   distinta: Distinta
   setDistinta: (d: Distinta) => void
   articoli: Articolo[]
@@ -167,9 +218,14 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
   occupato: boolean
   onCostoAggiornato: (articoloId: number, costo: number) => Promise<void>
   solaLettura: boolean
+  stato: StatoDistinta | null
 }) {
-  // Il costo d'acquisto si modifica nell'anagrafica articoli: serve anche quel permesso
-  const puoModificareCosti = usePuoScrivere('ARTICOLI') && !solaLettura
+  // Il costo dei materiali segue la politica di costo dell'azienda (Impostazioni azienda)
+  const politica = useApi(() => api.get<Tenant>('/azienda')).data?.politicaCosto ?? null
+  // Il costo d'acquisto si modifica nell'anagrafica articoli: serve anche quel permesso, e conta solo con la politica "anagrafica"
+  const puoModificareCosti = usePuoScrivere('ARTICOLI') && !solaLettura && politica === 'ANAGRAFICA'
+  const generali = useApi(() => api.get<ConversioneUnita[]>('/unita-misura/conversioni')).data ?? []
+  const proprie = useConversioniComponenti(solaLettura ? [] : distinta.righe.map((r) => r.componenteId))
   const producibili = articoli.filter((a) => a.tipo === 'PRODOTTO_FINITO' || a.tipo === 'SEMILAVORATO')
   const componenti = articoli.filter((a) => a.tipo !== 'SERVIZIO' && a.id !== distinta.articoloId)
   const prodotto = articoli.find((a) => a.id === distinta.articoloId)
@@ -233,7 +289,7 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
             />
           </Field>
           <div style={{ paddingBottom: 8 }}>
-            {distinta.attiva ? <Badge color="green">versione attiva</Badge> : <Badge>versione non attiva</Badge>}
+            <StatoDistintaBadge stato={stato ?? 'BOZZA'} />
           </div>
         </div>
       </div>
@@ -260,18 +316,19 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
 
       <div className="card-header" style={{ marginTop: 20 }}>
         <h2>Componenti (per 1 unità)</h2>
-        <button onClick={() => setDistinta({ ...distinta, righe: [...distinta.righe, rigaVuota()] })}>+ Aggiungi componente</button>
+        {!solaLettura && <button onClick={() => setDistinta({ ...distinta, righe: [...distinta.righe, rigaVuota()] })}>+ Aggiungi componente</button>}
       </div>
       <div className="table-wrap">
         <table>
           <thead>
             <tr>
-              <th style={{ width: '40%' }}>Componente</th>
+              <th style={{ width: '36%' }}>Componente</th>
               <th className="num">Quantità</th>
+              <th style={{ width: 90 }} title="Vuota = unità base del componente. Un'altra unità si converte con le conversioni generali o dell'articolo">Unità</th>
               <th className="num">Scarto %</th>
               <th>Note</th>
-              <th className="num" title="Materiali: prezzo d'acquisto dell'articolo. Semilavorati: calcolato dalla loro distinta.">Costo unitario</th>
-              <th></th>
+              <th className="num" title="Per unità base del componente. Materiali: secondo la politica di costo dell'azienda. Semilavorati: calcolato dalla loro distinta.">Costo unitario</th>
+              {!solaLettura && <th></th>}
             </tr>
           </thead>
           <tbody>
@@ -279,17 +336,37 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
               const articolo = articoli.find((a) => a.id === r.componenteId)
               const sotto = distintaAttivaDi(r.componenteId)
               const costo = r.costoUnitario ?? (sotto ? null : articolo?.prezzoAcquisto)
+              // Unità della riga: vuota (o uguale alla base) = unità base del componente
+              const base = articolo?.unitaMisura ?? r.unitaBase ?? ''
+              const unitaRiga = r.unitaMisura && r.unitaMisura !== base ? r.unitaMisura : ''
+              const ammesse = base ? unitaAmmesse(base, generali, r.componenteId != null ? proprie[r.componenteId] : []) : []
+              const fattore = unitaRiga ? (ammesse.find((u) => u.unita === unitaRiga)?.fattore ?? r.fattoreConversione) : 1
               return (
               <tr key={i}>
                 <td>
-                  <select value={r.componenteId ?? ''} onChange={(e) => setRiga(i, { componenteId: e.target.value ? Number(e.target.value) : null })}>
+                  <select value={r.componenteId ?? ''} aria-label="Componente" onChange={(e) => setRiga(i, { componenteId: e.target.value ? Number(e.target.value) : null, unitaMisura: null })}>
                     <option value="">Seleziona…</option>
                     {componenti.map((a) => (
                       <option key={a.id} value={a.id}>{a.codice} — {a.descrizione} ({a.unitaMisura})</option>
                     ))}
+                    {r.componenteId != null && !componenti.some((a) => a.id === r.componenteId) && (
+                      <option value={r.componenteId}>{r.componenteCodice} — {r.componenteDescrizione}</option>
+                    )}
                   </select>
                 </td>
-                <td><CampoNumero step="0.0001" min="0" value={r.quantita} onChange={(v) => setRiga(i, { quantita: v })} /></td>
+                <td>
+                  <CampoNumero step="0.0001" min="0" value={r.quantita} aria-label="Quantità" onChange={(v) => setRiga(i, { quantita: v })} />
+                  {unitaRiga && fattore != null && r.quantita > 0 && (
+                    <div className="muted" style={{ fontSize: '0.75rem' }} title="Quantità nell'unità base del componente, senza scarto">= {num(r.quantita * fattore)} {base}</div>
+                  )}
+                </td>
+                <td>
+                  <select value={unitaRiga} aria-label="Unità della riga" disabled={r.componenteId == null} onChange={(e) => setRiga(i, { unitaMisura: e.target.value || null })}>
+                    <option value="">{base || '—'}</option>
+                    {ammesse.map((u) => <option key={u.unita} value={u.unita}>{u.unita}</option>)}
+                    {unitaRiga && !ammesse.some((u) => u.unita === unitaRiga) && <option value={unitaRiga}>{unitaRiga}</option>}
+                  </select>
+                </td>
                 <td><CampoNumero step="0.01" min="0" max="99.99" value={r.scartoPercentuale} onChange={(v) => setRiga(i, { scartoPercentuale: v })} /></td>
                 <td><input value={r.note ?? ''} onChange={(e) => setRiga(i, { note: e.target.value })} /></td>
                 <td className="num">
@@ -312,10 +389,13 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
                   ) : (
                     <span className="muted">{costo != null ? euro(costo) : ''}</span>
                   )}
+                  {unitaRiga && r.componenteId != null && <div className="muted" style={{ fontSize: '0.75rem' }}>per {base}</div>}
                 </td>
-                <td>
-                  <button className="danger small" onClick={() => setDistinta({ ...distinta, righe: distinta.righe.filter((_, j) => j !== i) })} aria-label="Elimina" title="Elimina"><Icona nome="elimina" /></button>
-                </td>
+                {!solaLettura && (
+                  <td>
+                    <button className="danger small" onClick={() => setDistinta({ ...distinta, righe: distinta.righe.filter((_, j) => j !== i) })} aria-label="Elimina" title="Elimina"><Icona nome="elimina" /></button>
+                  </td>
+                )}
               </tr>
               )
             })}
@@ -326,7 +406,8 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
         <Empty>Aggiungi almeno un componente</Empty>
       ) : (
         <p className="muted" style={{ fontSize: '0.8rem' }}>
-          Il costo dei materiali è il prezzo d'acquisto dell'articolo{puoModificareCosti ? ': fai clic sul costo per modificarlo' : ''}. Il costo dei semilavorati
+          Il costo dei materiali è {politica ? POLITICHE[politica] : "quello indicato dalla politica di costo dell'azienda"}
+          {puoModificareCosti ? ': fai clic sul costo per modificarlo' : ''} (politica di costo in Impostazioni azienda). Il costo dei semilavorati
           è calcolato dalla loro distinta. Il prezzo di vendita si imposta nell'anagrafica <Link to="/articoli">Articoli</Link>.
         </p>
       )}
@@ -343,7 +424,7 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
 
       <div className="card-header" style={{ marginTop: 24 }}>
         <h2>Ciclo di lavorazione</h2>
-        <button onClick={() => setFasi([...fasi, faseVuota()])}>+ Aggiungi fase</button>
+        {!solaLettura && <button onClick={() => setFasi([...fasi, faseVuota()])}>+ Aggiungi fase</button>}
       </div>
       {processi.error && <Alert type="warning">Elenco dei processi non disponibile: {processi.error}</Alert>}
       {fasi.length > 0 ? (
@@ -699,6 +780,7 @@ function TabellaFabbisogni({ righe }: { righe: Fabbisogno[] }) {
             <th>Articolo</th>
             <th className="num">Fabbisogno</th>
             <th className="num">Giacenza</th>
+            <th className="num" title="Già impegnato da ordini clienti aperti e ordini di produzione in bozza">Impegnato</th>
             <th className="num">Mancante</th>
           </tr>
         </thead>
@@ -708,6 +790,7 @@ function TabellaFabbisogni({ righe }: { righe: Fabbisogno[] }) {
               <td>{f.codice} — {f.descrizione}</td>
               <td className="num">{num(f.fabbisogno)} {f.unitaMisura}</td>
               <td className="num">{num(f.giacenza)}</td>
+              <td className="num muted">{f.impegnato ? num(f.impegnato) : ''}</td>
               <td className={`num ${f.mancante > 0 ? 'neg' : 'pos'}`}>{f.mancante > 0 ? num(f.mancante) : 'OK'}</td>
             </tr>
           ))}
@@ -717,8 +800,10 @@ function TabellaFabbisogni({ righe }: { righe: Fabbisogno[] }) {
   )
 }
 
-function FabbisogniView({ id }: { id: number }) {
-  const puoProdurre = usePuoScrivere('DISTINTA_BASE')
+function FabbisogniView({ id, attiva }: { id: number; attiva: boolean }) {
+  // Si produce solo dalla versione attiva (rilasciata)
+  const puoProdurre = usePuoScrivere('DISTINTA_BASE') && attiva
+  const vedeOrdini = useTenant().permesso('PRODUZIONE') !== 'NESSUNO'
   const [quantita, setQuantita] = useState(1)
   // null = non ancora scelto: vale il deposito predefinito, lo stesso da cui scarica la produzione
   const [depositoScelto, setDepositoId] = useState<string | null>(null)
@@ -740,7 +825,7 @@ function FabbisogniView({ id }: { id: number }) {
   const analisiAggiornata = qtaFiltro === quantita && !loading
 
   const produci = async () => {
-    if (!confirm(`Registrare la produzione di ${qtaFiltro} unità? Verranno scaricati i componenti e caricato il prodotto.`)) return
+    if (!confirm(`Registrare la produzione di ${qtaFiltro} unità? Il programma crea e conferma un ordine di produzione: scarica i componenti e carica il prodotto.`)) return
     setEsito(null)
     await esegui(async () => {
       setEsito(await api.post<EsitoProduzione>(`/distinte-base/${id}/produzione`, { quantita: qtaFiltro, depositoId: depositoId ? Number(depositoId) : null, data: dataProd, note: noteProd || null }))
@@ -767,7 +852,7 @@ function FabbisogniView({ id }: { id: number }) {
           <Field label="Data produzione">
             <input type="date" value={dataProd} onChange={(e) => setDataProd(e.target.value)} />
           </Field>
-          <Field label="Note (es. ordine di produzione)">
+          <Field label="Note">
             <input value={noteProd} maxLength={500} onChange={(e) => setNoteProd(e.target.value)} />
           </Field>
           {puoProdurre && (
@@ -782,7 +867,15 @@ function FabbisogniView({ id }: { id: number }) {
         {esito && (
           <Alert type="success">
             Prodotte {num(esito.quantitaProdotta)} unità di {esito.articoloCodice} al costo unitario di {euro(esito.costoUnitario)} ({esito.movimentiGenerati} movimenti di magazzino).
+            {esito.numeroOrdine && (
+              <> Ordine di produzione{' '}
+                {vedeOrdini && esito.ordineProduzioneId ? <Link to={`/produzione/${esito.ordineProduzioneId}`}>n. {esito.numeroOrdine}</Link> : <>n. {esito.numeroOrdine}</>}.
+              </>
+            )}
           </Alert>
+        )}
+        {!attiva && (
+          <Alert type="info">Si produce solo dalla versione attiva della distinta: questa è in bozza o obsoleta. Qui puoi solo verificare i fabbisogni.</Alert>
         )}
         {puoProdurre && soloVerifica && (
           <Alert type="info">Con «Tutti i depositi» le giacenze vengono sommate: per registrare la produzione scegli in Deposito quello da cui scaricare i componenti.</Alert>

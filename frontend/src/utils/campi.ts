@@ -7,12 +7,14 @@ import { useSyncExternalStore } from 'react'
  */
 
 const ETICHETTE: Record<string, string> = {
+  a: 'A',
   accessi: 'Accessi',
   aliquota: 'Aliquota IVA %',
   aliquotaIva: 'Aliquota IVA %',
   articoloId: 'Articolo',
   aspettoBeni: 'Aspetto dei beni',
   attivo: 'Attivo',
+  attivoDal: 'Attivo dal',
   avere: 'Avere',
   aziendaId: 'Azienda',
   cap: 'CAP',
@@ -32,11 +34,13 @@ const ETICHETTE: Record<string, string> = {
   costoOrario: 'Costo orario',
   costoPezzo: 'Costo per pezzo',
   costoUnitario: 'Costo unitario',
+  da: 'Da',
   dare: 'Dare',
   data: 'Data',
   dataConsegna: 'Consegna prevista',
   dataDocumento: 'Data documento',
   dataScadenza: 'Scadenza pagamento',
+  decimali: 'Decimali',
   denominazione: 'Denominazione',
   depositoId: 'Deposito',
   descrizione: 'Descrizione',
@@ -47,12 +51,15 @@ const ETICHETTE: Record<string, string> = {
   destinazioneIndirizzo: 'Indirizzo di destinazione',
   destinazioneNazione: 'Nazione di destinazione',
   destinazioneProvincia: 'Provincia di destinazione',
+  dimensione: 'Grandezza',
+  distintaId: 'Distinta base',
   email: 'Email',
   esito: 'Esito',
+  fasi: 'Fasi',
+  fattore: 'Fattore',
+  fatturaCollegataData: 'Data fattura rettificata',
   fatturaCollegataId: 'Fattura rettificata',
   fatturaCollegataNumero: 'Numero fattura rettificata',
-  fatturaCollegataData: 'Data fattura rettificata',
-  fasi: 'Fasi',
   fornitoreId: 'Fornitore',
   iban: 'IBAN',
   imponibile: 'Imponibile',
@@ -61,6 +68,7 @@ const ETICHETTE: Record<string, string> = {
   lottoStandard: 'Lotto standard',
   messaggio: 'Messaggio / motivo',
   modalitaPagamento: 'Modalità di pagamento',
+  modulo: 'Modulo',
   motivo: 'Motivo',
   nazione: 'Nazione',
   nome: 'Nome',
@@ -75,12 +83,14 @@ const ETICHETTE: Record<string, string> = {
   pec: 'PEC',
   pesoLordo: 'Peso lordo',
   pesoNetto: 'Peso netto',
+  politicaCosto: 'Politica di costo dei materiali',
   prezzoAcquisto: "Prezzo d'acquisto",
   prezzoUnitario: 'Prezzo unitario',
   prezzoVendita: 'Prezzo di vendita',
   processoId: 'Processo',
   provincia: 'Provincia',
   quantita: 'Quantità',
+  quantitaEffettiva: 'Quantità effettiva',
   quantitaRilevata: 'Quantità rilevata',
   ragioneSociale: 'Ragione sociale',
   regimeFiscale: 'Regime fiscale',
@@ -89,6 +99,7 @@ const ETICHETTE: Record<string, string> = {
   riferimentoCliente: 'Riferimento del cliente',
   righe: 'Righe',
   ruolo: 'Ruolo',
+  scadenza: 'Scadenza',
   scartoPercentuale: 'Scarto %',
   scontoPercentuale: 'Sconto %',
   scortaMinima: 'Scorta minima',
@@ -98,6 +109,7 @@ const ETICHETTE: Record<string, string> = {
   tempoCiclo: 'Tempo ciclo',
   terminiConsegna: 'Termini di consegna',
   tipo: 'Tipo',
+  unita: 'Unità',
   unitaMisura: 'Unità di misura',
   username: 'Nome utente',
   validaFino: 'Valida fino al',
@@ -106,7 +118,7 @@ const ETICHETTE: Record<string, string> = {
 }
 
 /** Singolare degli elenchi annidati: righe[2] -> "Riga 3". */
-const ELEMENTI: Record<string, string> = { righe: 'Riga', fasi: 'Fase', componenti: 'Componente', voci: 'Voce', ruoli: 'Ruolo' }
+const ELEMENTI: Record<string, string> = { righe: 'Riga', conversioni: 'Conversione', fasi: 'Fase', componenti: 'Componente', voci: 'Voce', ruoli: 'Ruolo' }
 
 /** "dataOraTrasporto" -> "Data ora trasporto", per i campi non presenti nel dizionario. */
 const umanizza = (nome: string) => {

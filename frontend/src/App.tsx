@@ -11,6 +11,8 @@ import Contabilita from './pages/Contabilita'
 import ElencoDdt, { DdtEditor } from './pages/Ddt'
 import Dashboard from './pages/Dashboard'
 import DistintaDettaglio from './pages/DistintaDettaglio'
+import OrdiniProduzione, { OrdineProduzioneDettaglio } from './pages/OrdiniProduzione'
+import UnitaMisura from './pages/UnitaMisura'
 import DistinteBase from './pages/DistinteBase'
 import FatturaEditor from './pages/FatturaEditor'
 import Fatture from './pages/Fatture'
@@ -47,9 +49,12 @@ function Gestionale() {
           <Route element={<Layout />}>
             <Route index element={<Protetta modulo="DASHBOARD"><Dashboard /></Protetta>} />
             <Route path="articoli" element={<Protetta modulo="ARTICOLI"><Articoli /></Protetta>} />
+            <Route path="unita-misura" element={<Protetta modulo="ARTICOLI"><UnitaMisura /></Protetta>} />
             <Route path="soggetti" element={<Protetta modulo="CLIENTI_FORNITORI"><Soggetti /></Protetta>} />
             <Route path="distinte-base" element={<Protetta modulo="DISTINTA_BASE"><DistinteBase /></Protetta>} />
             <Route path="distinte-base/:id" element={<Protetta modulo="DISTINTA_BASE"><DistintaDettaglio /></Protetta>} />
+            <Route path="produzione" element={<Protetta modulo="PRODUZIONE"><OrdiniProduzione /></Protetta>} />
+            <Route path="produzione/:id" element={<Protetta modulo="PRODUZIONE"><OrdineProduzioneDettaglio /></Protetta>} />
             <Route path="processi" element={<Protetta modulo="PROCESSI"><Processi /></Protetta>} />
             <Route path="magazzino" element={<Protetta modulo="MAGAZZINO"><Magazzino /></Protetta>} />
             <Route path="offerte" element={<Protetta modulo="VENDITE"><Offerte /></Protetta>} />

@@ -13,6 +13,7 @@ export const MENU: { gruppo: string; voci: VoceMenu[] }[] = [
     gruppo: 'Anagrafiche',
     voci: [
       { percorso: '/articoli', etichetta: 'Articoli', modulo: 'ARTICOLI' },
+      { percorso: '/unita-misura', etichetta: 'Unità di misura', modulo: 'ARTICOLI' },
       { percorso: '/soggetti', etichetta: 'Clienti e fornitori', modulo: 'CLIENTI_FORNITORI' },
     ],
   },
@@ -20,6 +21,7 @@ export const MENU: { gruppo: string; voci: VoceMenu[] }[] = [
     gruppo: 'Produzione',
     voci: [
       { percorso: '/distinte-base', etichetta: 'Distinta base', modulo: 'DISTINTA_BASE' },
+      { percorso: '/produzione', etichetta: 'Ordini di produzione', modulo: 'PRODUZIONE' },
       { percorso: '/processi', etichetta: 'Processi', modulo: 'PROCESSI' },
     ],
   },

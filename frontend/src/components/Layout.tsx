@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { useTenant } from '../context/TenantContext'
 import { CambioPasswordModal } from '../pages/CambioPassword'
 import { MENU } from '../utils/moduli'
+import { impostaTema, useTema, type SceltaTema } from '../utils/tema'
 import Logo from './Logo'
 import { Alert, Icona } from './ui'
 
@@ -15,6 +16,7 @@ function MenuUtente() {
   const [cambio, setCambio] = useState(false)
   const [esito, setEsito] = useState<string | null>(null)
   const ref = useRef<HTMLDivElement>(null)
+  const tema = useTema()
 
   // Chiusura cliccando fuori o con Esc
   useEffect(() => {
@@ -49,6 +51,15 @@ function MenuUtente() {
             <strong>{nomeCompleto}</strong>
             {profilo.username}
             {profilo.email ? ` · ${profilo.email}` : ''}
+          </div>
+          <div className="gruppo-tema" role="group" aria-label="Tema">
+            <span>Tema</span>
+            {([['chiaro', 'Chiaro'], ['scuro', 'Scuro'], ['sistema', 'Come il sistema']] as [SceltaTema, string][]).map(([valore, testo]) => (
+              <button key={valore} role="menuitemradio" aria-checked={tema === valore} className={tema === valore ? 'scelto' : undefined} onClick={() => impostaTema(valore)}>
+                {testo}
+                {tema === valore && <Icona nome="spunta" />}
+              </button>
+            ))}
           </div>
           <button role="menuitem" onClick={() => { setAperto(false); setCambio(true) }}>
             <Icona nome="chiave" /> Cambia password

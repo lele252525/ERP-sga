@@ -6,6 +6,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#140a10" />
     <title>SGA – Sistema Gestione Aziendale</title>
+    <script>
+      // Tema scelto (utils/tema.ts) applicato prima del primo disegno, per non mostrare un lampo del tema chiaro
+      try {
+        var t = localStorage.getItem('sga-tema')
+        if (t === 'scuro' || (t === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.tema = 'scuro'
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

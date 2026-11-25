@@ -20,9 +20,57 @@ export interface Tenant {
   telefono?: string | null
   iban?: string | null
   attivo?: boolean
+  /** Costo dei materiali nei calcoli delle distinte; null in PUT = invariata */
+  politicaCosto?: PoliticaCosto | null
+}
+
+export type PoliticaCosto = 'ANAGRAFICA' | 'ULTIMO_ACQUISTO' | 'MEDIO_PONDERATO'
+
+/** Licenza di un modulo per l'azienda (GET /azienda/moduli). */
+export interface LicenzaModulo {
+  modulo: Modulo
+  descrizione: string
+  licenziabile: boolean
+  attivo: boolean
+  attivoDal?: string | null
+  scadenza?: string | null
+  note?: string | null
+  utilizzabile: boolean
 }
 
 // ---------------------------------------------------------------- anagrafiche
+
+export type DimensioneUnita = 'PEZZI' | 'MASSA' | 'LUNGHEZZA' | 'AREA' | 'VOLUME' | 'TEMPO' | 'ALTRO'
+
+export interface UnitaMisura {
+  id?: Id
+  codice: string
+  descrizione: string
+  dimensione: DimensioneUnita
+  /** Decimali ammessi nelle quantità (0-4) */
+  decimali: number
+  attivo: boolean
+}
+
+/** Conversione generale: 1 da = fattore a (es. KG -> G = 1000). */
+export interface ConversioneUnita {
+  da: string
+  a: string
+  fattore: number
+}
+
+/** Conversione propria dell'articolo: 1 unita = fattore unità base (es. 1 CF = 12 PZ). */
+export interface ConversioneArticolo {
+  unita: string
+  fattore: number
+  note?: string | null
+}
+
+export interface ConversioniArticolo {
+  articoloId: Id
+  unitaBase: string
+  conversioni: ConversioneArticolo[]
+}
 
 /** Lavorazione: interna (costo orario) o esterna presso terzisti (costo per pezzo). ProcessoDto. */
 export interface Processo {
@@ -93,7 +141,11 @@ export interface DistintaSintesi {
   attiva: boolean
   numeroComponenti: number
   numeroFasi: number
+  stato: StatoDistinta
 }
+
+/** Solo la bozza si modifica; una sola versione per articolo è rilasciata (in uso). */
+export type StatoDistinta = 'BOZZA' | 'RILASCIATA' | 'OBSOLETA'
 
 export interface DistintaRiga {
   id?: Id
@@ -101,13 +153,18 @@ export interface DistintaRiga {
   componenteCodice?: string
   componenteDescrizione?: string
   componenteTipo?: TipoArticolo
-  unitaMisura?: string
+  /** Unità della quantità della riga: vuota = unità base del componente */
+  unitaMisura?: string | null
   posizione?: number | null
   quantita: number
   scartoPercentuale: number
   note?: string | null
   costoUnitario?: number
   haDistinta?: boolean
+  /** Sola lettura: unità base per 1 unità della riga, quantità in unità base (senza scarto), unità base */
+  fattoreConversione?: number
+  quantitaBase?: number
+  unitaBase?: string
 }
 
 /** Fase del ciclo di lavorazione. Tempi in minuti: attrezzaggio per lotto, ciclo per pezzo. DistintaBaseDto.Fase */
@@ -146,6 +203,10 @@ export interface Distinta {
   costoStandard?: number
   /** minuti per pezzo */
   tempoPerPezzo?: number
+  /** Sola lettura: si cambia con rilascio e nuova versione */
+  stato?: StatoDistinta
+  rilasciataIl?: string | null
+  rilasciataDa?: string | null
 }
 
 /**
@@ -252,6 +313,8 @@ export interface Fabbisogno {
   fabbisogno: number
   giacenza: number
   mancante: number
+  /** Già impegnato da ordini clienti e di produzione nello stesso ambito */
+  impegnato?: number
 }
 
 export interface AnalisiFabbisogni {
@@ -268,6 +331,9 @@ export interface EsitoProduzione {
   quantitaProdotta: number
   costoUnitario: number
   movimentiGenerati: number
+  ordineProduzioneId?: Id | null
+  /** es. "3/2026" */
+  numeroOrdine?: string | null
 }
 
 export interface Impiego {
@@ -278,6 +344,7 @@ export interface Impiego {
   versione: number
   attiva: boolean
   quantita: number
+  stato?: StatoDistinta
 }
 
 // ---------------------------------------------------------------- magazzino
@@ -318,8 +385,15 @@ export interface Movimento {
   riferimento?: string | null
   fatturaId?: Id | null
   note?: string | null
-  /** Movimento generato da un DDT: non si elimina */
+  /** Movimento generato da un DDT: non si storna a mano */
   ddtId?: Id | null
+  ordineProduzioneId?: Id | null
+  /** Movimento annullato da questo storno */
+  stornoDiId?: Id | null
+  /** Storno che annulla questo movimento */
+  stornatoDaId?: Id | null
+  /** Costo medio ponderato dell'articolo dopo il movimento */
+  costoMedioDopo?: number | null
 }
 
 export interface Giacenza {
@@ -331,12 +405,92 @@ export interface Giacenza {
   giacenza: number
   scortaMinima: number
   sottoScorta: boolean
-  /** Residuo degli ordini clienti aperti */
+  /** Impegnato nel deposito (o in tutti): ordini clienti aperti e ordini di produzione in bozza */
   impegnato?: number
   /** Giacenza meno impegnato */
   disponibile?: number
+  /** Costo di valorizzazione: costo medio ponderato, o prezzo d'acquisto se manca */
   costoUnitario: number
   valore: number
+  costoMedio?: number | null
+  ultimoCostoAcquisto?: number | null
+}
+
+export type FonteImpegno = 'ORDINE_CLIENTE' | 'ORDINE_PRODUZIONE'
+
+/** Merce impegnata in un deposito da un documento. */
+export interface Impegno {
+  id: Id
+  articoloId: Id
+  articoloCodice: string
+  articoloDescrizione: string
+  unitaMisura: string
+  depositoId: Id
+  depositoCodice: string
+  quantita: number
+  fonteTipo: FonteImpegno
+  fonteId: Id
+  fonteRigaId?: Id | null
+  dataPrevista?: string | null
+  riferimento?: string | null
+}
+
+/** Dato derivato che non coincide con i movimenti (depositoId null = tutti i depositi). Lista vuota = tutto coerente. */
+export interface DifferenzaMagazzino {
+  articoloId: Id
+  codice: string
+  depositoId?: Id | null
+  registrato: number
+  calcolato: number
+}
+
+// ---------------------------------------------------------------- ordini di produzione
+export type StatoOrdineProduzione = 'BOZZA' | 'CONFERMATO' | 'STORNATO'
+
+export interface OrdineProduzioneSintesi {
+  id: Id
+  numero: string
+  data: string
+  articoloId: Id
+  articoloCodice: string
+  articoloDescrizione: string
+  unitaMisura: string
+  distintaId: Id
+  distintaVersione: number
+  quantita: number
+  depositoId: Id
+  depositoCodice: string
+  stato: StatoOrdineProduzione
+  costoStandard?: number | null
+  costoUnitario?: number | null
+}
+
+/** Materiale dell'ordine (unità base). giacenza: del deposito dell'ordine, solo in bozza. */
+export interface RigaOrdineProduzione {
+  id: Id
+  posizione: number
+  distintaRigaId?: Id | null
+  articoloId: Id
+  articoloCodice: string
+  articoloDescrizione: string
+  unitaMisura: string
+  quantitaPrevista: number
+  quantitaEffettiva: number
+  note?: string | null
+  giacenza?: number | null
+}
+
+export interface OrdineProduzione extends OrdineProduzioneSintesi {
+  note?: string | null
+  costoMateriali?: number | null
+  costoLavorazioni?: number | null
+  confermatoIl?: string | null
+  confermatoDa?: string | null
+  stornatoIl?: string | null
+  stornatoDa?: string | null
+  motivoStorno?: string | null
+  righe: RigaOrdineProduzione[]
+  movimenti: Movimento[]
 }
 
 // ---------------------------------------------------------------- fatturazione
@@ -623,6 +777,7 @@ export type Modulo =
   | 'CLIENTI_FORNITORI'
   | 'PROCESSI'
   | 'DISTINTA_BASE'
+  | 'PRODUZIONE'
   | 'MAGAZZINO'
   | 'FATTURAZIONE'
   | 'CONTABILITA'
