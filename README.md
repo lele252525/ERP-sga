@@ -1,93 +1,218 @@
-# SGA-java
+# SGA – Sistema Gestionale Aziendale
 
+Gestionale multi-azienda con **distinta base**, **controllo magazzino**, **vendite** (offerte, ordini,
+DDT), **fatturazione elettronica** (FatturaPA / SDI), **prima nota e contabilità minima**.
 
-
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+Il **manuale d'uso** per chi lavora con il gestionale è in [docs/manuale/](docs/manuale/README.md): un
+capitolo per modulo. Ogni modulo nuovo ha il suo capitolo e ogni modifica visibile all'utente si riporta
+nel capitolo corrispondente, nello stesso lavoro.
 
 ```
-cd existing_repo
-git remote add origin https://git.networkgtc.it/DCosta/sga-java.git
-git branch -M main
-git push -uf origin main
+SGA -nuovo/
+├── docs/       manuale d'uso per gli utenti (un capitolo per modulo)
+├── database/   PostgreSQL 18: migrazioni Flyway, dati demo, docker-compose
+├── backend/    Java 25 + Spring Boot 4.1 (REST API)
+└── frontend/   React 19 + Vite + TypeScript
 ```
 
-## Integrate with your tools
+## Requisiti
 
-- [ ] [Set up project integrations](https://git.networkgtc.it/DCosta/sga-java/-/settings/integrations)
+| Strumento | Versione |
+|-----------|----------|
+| JDK       | **25** (es. Eclipse Temurin 25) |
+| Maven     | 3.9+ |
+| Node.js   | 22+ |
+| Docker    | per PostgreSQL in sviluppo (oppure un PostgreSQL 16+ installato) |
 
-## Collaborate with your team
+## Avvio in sviluppo
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+```bash
+# 1. Database
+cd database && docker compose up -d
 
-## Test and Deploy
+# 2. Backend (crea lo schema e carica i dati demo) -> http://localhost:8080
+cd backend && mvn spring-boot:run
 
-Use the built-in continuous integration in GitLab.
+# 3. Frontend -> http://localhost:5173
+cd frontend && npm install && npm run dev
+```
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+Documentazione API (Swagger): http://localhost:8080/swagger-ui.html
 
-***
+In sviluppo vengono create due aziende demo: **demo** (con articoli, distinte, giacenze) e
+**seconda-azienda** (vuota) per verificare l'isolamento multi-tenant. Si cambia azienda dal
+selettore in alto a destra.
 
-# Editing this README
+Utenti demo (solo sviluppo), password per tutti `SgaDemo2026`:
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+| Utente | Ruolo |
+|--------|-------|
+| `admin` | super-amministratore (tutte le aziende) |
+| `amministratore` | Amministratore su demo |
+| `amministrazione` | Amministrazione e contabilità su demo, Sola lettura su seconda-azienda |
+| `commerciale` | Commerciale su demo |
+| `produzione` | Produzione e magazzino su demo |
+| `lettura` | Sola lettura su demo |
 
-## Suggestions for a good README
+## Ambienti
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+| Ambiente | Backend (`SPRING_PROFILES_ACTIVE`) | Frontend | Database |
+|----------|-------------------------------------|----------|----------|
+| Sviluppo | `dev` (default) — dati demo, tenant di default `demo` | `npm run dev` (`.env.development`) | `sga_dev` |
+| Test     | `test` | `npm run build:test` (`.env.test`) | `sga_test` |
+| Produzione | `prod` — tutto da variabili d'ambiente | `npm run build` (`.env.production`) | `DB_URL` |
 
-## Name
-Choose a self-explaining name for your project.
+Variabili di produzione del backend: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `CORS_ALLOWED_ORIGINS`,
+`SDI_CANALE`, `SDI_CARTELLA_OUTPUT`, `SDI_ID_TRASMITTENTE`, `API_DOCS_ENABLED`, `SGA_ADMIN_USERNAME`,
+`SGA_ADMIN_PASSWORD` (super-amministratore creato al primo avvio; senza password ne viene generata una
+casuale, scritta una sola volta nel log), `SGA_DURATA_SESSIONE` (default 12h), `SGA_INATTIVITA_MASSIMA` (default 2h).
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+## Multi-tenant
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+- **Strategia**: database e schema condivisi, colonna `tenant_id` su ogni tabella.
+- **Backend**: il `TenantFilter` legge l'header `X-Tenant-ID`; Hibernate (`@TenantId`) filtra
+  automaticamente ogni query e valorizza `tenant_id` in inserimento.
+- **Database**: chiavi esterne composte `(tenant_id, id)` → impossibile collegare dati di aziende diverse.
+- **Nuova azienda**: `POST /api/admin/tenants` (o Impostazioni → Aziende) crea il tenant e lo
+  inizializza (deposito principale + piano dei conti).
+- **Accesso**: l'utente deve essere abilitato all'azienda dell'header (altrimenti 403
+  `AZIENDA_NON_ABILITATA`); senza header si usa la sua unica azienda.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+## Accesso, ruoli e tracciabilità
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+Il backend è **solo API REST, indipendente dal frontend**: qualunque interfaccia (quella attuale, una
+personalizzata, un'app, un altro programma) usa lo stesso contratto, documentato in Swagger.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+- **Login**: `POST /api/auth/login` → token opaco da inviare in ogni richiesta con
+  `Authorization: Bearer <token>`. Nessun cookie. La sessione scade dopo 2 ore di inattività e comunque
+  12 ore dopo il login; `POST /api/auth/logout` la chiude subito. Nel database si salva solo l'hash del token.
+- **Password**: BCrypt; almeno 10 caratteri con lettere e cifre. Le password provvisoriamente assegnate
+  vanno cambiate al primo accesso (fino ad allora le API rispondono 403 `CAMBIO_PASSWORD_RICHIESTO`).
+  Dopo 5 tentativi errati l'account si blocca per 15 minuti.
+- **Ruoli fissi per azienda**: Amministratore, Amministrazione e contabilità, Commerciale, Produzione e
+  magazzino, Sola lettura. La matrice dei permessi per modulo è in `Permessi.java` e arriva ai client in
+  `GET /api/auth/me`, così l'interfaccia mostra solo ciò che è consentito. Il super-amministratore gestisce
+  aziende e utenti di tutte le aziende (`/api/admin/**`).
+- **Gestione utenti**: `/api/utenti` (amministratore dell'azienda), `/api/admin/utenti` (super-amministratore).
+- **Tracciabilità**: ogni record ha `created_by` / `updated_by`; il **registro attività**
+  (`/api/registro-attivita`) conserva accessi, accessi falliti e ogni operazione di modifica con esito.
+- **Errori**: ogni risposta d'errore ha un campo `codice` stabile (es. `SESSIONE_SCADUTA`,
+  `PERMESSO_NEGATO`, `DATI_NON_VALIDI`, `GIACENZA_INSUFFICIENTE`, `DOCUMENTO_NON_MODIFICABILE`,
+  `CONVERSIONE_MANCANTE`, `MODULO_NON_ATTIVO`), elencati in `CodiceErrore.java`.
+- **Moduli attivi per azienda (licenze)**: i moduli licenziabili (`Modulo.isLicenziabile()`: processi,
+  distinta, produzione, magazzino, vendite, DDT, fatturazione, contabilità) si usano solo se attivi e non
+  scaduti per l'azienda (tabella `azienda_modulo`). Il controllo è sul server a ogni richiesta (403
+  `MODULO_NON_ATTIVO`); in `GET /api/auth/me` i moduli non attivi hanno livello `NESSUNO`. Gestione:
+  `GET/PUT /api/admin/tenants/{id}/moduli` (super-amministratore), consultazione `GET /api/azienda/moduli`.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+## Moduli
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+### Anagrafiche
+Articoli, clienti/fornitori e **anagrafica dei processi** (lavorazioni): codice, descrizione, reparto,
+processo interno a **costo orario** oppure **esterno** (terzista) a **costo per pezzo**. Un processo usato
+in un ciclo non si elimina: si disattiva.
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+**Unità di misura** (`/api/unita-misura`): elenco per azienda (15 unità preparate alla creazione) con
+dimensione e decimali; conversioni generali tra unità della stessa dimensione
+(`/api/unita-misura/conversioni`, es. 1 KG = 1000 G) e conversioni proprie dell'articolo
+(`/api/articoli/{id}/conversioni`, es. 1 CF = 100 PZ). L'unità dell'articolo è la sua **unità base**
+(FK su `unita_misura`): deve esistere e non si cambia quando l'articolo ha movimenti o è in una distinta.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+### Distinta base
+Distinte multilivello con **versioni a stati** (`BOZZA` → `RILASCIATA` → `OBSOLETA`, una sola rilasciata
+per articolo): solo la bozza si modifica o si elimina; il rilascio (`POST /{id}/rilascia`, alias storico
+`/attiva`) controlla la struttura e rende la versione immutabile (anche con trigger nel database);
+`POST /{id}/nuova-versione` crea la copia in bozza. Righe con **unità propria** convertita nell'unità base
+del componente (fattore fissato al salvataggio), scarto %, controllo dei riferimenti circolari, **ciclo di
+lavorazione** (fasi con processo, attrezzaggio in minuti per lotto e ciclo in minuti per pezzo), **lotto
+standard**, analisi **Costi** (materiali + lavorazioni interne/esterne) e **Tempi** (per fase e per reparto)
+su tutti i livelli, esplosione con **costo standard**, analisi **fabbisogni** vs giacenze e impegnato,
+**dove usato**. Il costo dei materiali segue la **politica di costo** dell'azienda (`tenant.politica_costo`:
+`ANAGRAFICA`, `ULTIMO_ACQUISTO`, `MEDIO_PONDERATO`; se manca il dato vale il prezzo d'acquisto).
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+### Ordini di produzione
+`/api/produzione`: **bozza** dalla versione rilasciata della distinta (copia dei componenti, numerazione
+annuale, componenti **impegnati** nel deposito, quantità effettive modificabili), **conferma** atomica
+(`POST /{id}/conferma`: lock dei saldi, scarico dei componenti al costo medio, carico del prodotto al costo
+consuntivo = materiali prelevati + fasi del ciclo) e **storno** con motivo (`POST /{id}/storno`: movimenti
+opposti collegati). La "produzione rapida" `POST /api/distinte-base/{id}/produzione` crea e conferma un
+ordine in un'unica operazione. Confermati e stornati non si modificano né si eliminano (trigger).
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+### Controllo magazzino
+Più depositi; **registro dei movimenti immutabile**: nessun `UPDATE`/`DELETE` (trigger), gli errori si
+correggono con lo **storno** collegato all'originale (`POST /movimenti/{id}/storno`; il vecchio `DELETE`
+registra lo storno). Riaprire DDT e fatture o stornare un ordine di produzione registra gli storni.
+**Saldi per articolo e deposito** (`saldo_magazzino`) e **costo medio ponderato per articolo**
+(`valore_articolo`) aggiornati dal database nella stessa transazione di ogni movimento: ogni scarico blocca
+il saldo (`SELECT … FOR UPDATE`, in ordine di id nei documenti con più righe), quindi scarichi
+contemporanei non superano mai la giacenza. **Impegni espliciti per deposito** (`impegno`, `GET
+/impegni`) registrati da ordini clienti e ordini di produzione in bozza, giacenza **disponibile**,
+**sottoscorta**, valorizzazione al costo medio, **inventario** con rettifiche, `GET /riconciliazione`
+(differenze tra saldi e movimenti: attesa lista vuota), blocco delle giacenze negative (configurabile
+con `sga.magazzino.consenti-giacenza-negativa`).
 
-## License
-For open source projects, say how it is licensed.
+### Vendite: offerte, ordini clienti, DDT
+Flusso **offerta → ordine cliente → DDT → fattura differita**, oppure **ordine → fattura immediata**.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- **Offerte** (`/api/offerte`): numerate alla creazione, validità, stati bozza / inviata / accettata /
+  rifiutata (con motivo). `POST /api/offerte/{id}/ordine` accetta l'offerta e genera l'ordine con le
+  stesse righe e gli stessi prezzi.
+- **Ordini clienti** (`/api/ordini-clienti`): riferimento all'ordine d'acquisto del cliente, data di
+  consegna per ordine e per riga, **quantità evasa e residua** per riga, stato calcolato (aperto, parziale,
+  evaso) oppure annullato. Le righe si modificano per id: una riga già consegnata non si toglie e non
+  scende sotto l'evaso, si **chiude a saldo**. `GET /api/ordini-clienti/righe-da-evadere` è il portafoglio
+  ordini, con la giacenza di ogni articolo.
+- **DDT** (`/api/ddt`): bozza (anche dagli ordini con `POST /api/ddt/da-ordini`), causale del trasporto,
+  luogo di destinazione, vettore, porto, aspetto dei beni, colli e pesi. L'**emissione** assegna il numero
+  (controllo cronologico, nessun buco), **scarica il magazzino** ed evade gli ordini; non si consegna più
+  del residuo. Un DDT emesso e non fatturato si riapre mantenendo il numero (lo scarico viene stornato).
+- **Impegni**: a ogni modifica, consegna, fattura, chiusura o annullamento l'ordine allinea l'impegno del
+  residuo nel suo deposito (o nel predefinito) con un comando del magazzino; il magazzino non legge più
+  le tabelle delle vendite.
+- **Fatture dai documenti**: `POST /api/fatture/da-ddt` raccoglie i DDT di vendita dello stesso cliente e
+  dello stesso mese in una **fattura differita TD24** (con `DatiDDT` nell'XML e senza un secondo scarico di
+  magazzino); `POST /api/fatture/da-ordini` crea la fattura immediata del residuo degli ordini.
+  L'evasione degli ordini si ricalcola a ogni emissione e riapertura di DDT e fatture.
+
+Permessi: modulo **Vendite** (offerte e ordini) in scrittura per amministrazione e commerciale, in lettura
+per produzione; modulo **DDT** in scrittura anche per produzione e magazzino.
+
+### Fatturazione elettronica
+Bozze → **emissione** (numerazione senza buchi, controllo cronologico, XML **FatturaPA FPR12**,
+bollo virtuale, scarico magazzino, scrittura contabile) → **invio SDI** → esiti (consegnata /
+mancata consegna / scarto) → **riapertura** delle scartate. Note di credito (TD04) con reso a magazzino;
+note di credito e di debito indicano la fattura rettificata (`fatturaCollegataId`, oppure numero e data
+per le fatture precedenti al gestionale), riportata nell'XML in `DatiFattureCollegate`.
+
+### Stampe PDF
+Il backend genera i PDF dei documenti con **Apache PDFBox** (font standard, nessun file esterno), con
+logo e dati dell'azienda, più pagine con testata ripetuta, "Pagina x di y" e filigrana per le bozze:
+
+| API | Documento |
+|---|---|
+| `GET /api/offerte/{id}/pdf` | Offerta, con spazio per l'accettazione del cliente |
+| `GET /api/ordini-clienti/{id}/pdf` | Conferma d'ordine |
+| `GET /api/ddt/{id}/pdf` | Documento di trasporto (senza prezzi), dati del trasporto e firme |
+| `GET /api/fatture/{id}/pdf` | Copia di cortesia di fatture, fatture differite e note di credito/debito |
+
+Il PDF si apre nel browser (`inline`); con `?scarica=true` si scarica. Il permesso è quello di
+consultazione del documento. Il logo si gestisce con `GET/PUT/DELETE /api/azienda/logo`: il `PUT`
+riceve il file come corpo della richiesta (`Content-Type: image/png` o `image/jpeg`, massimo 1 MB);
+il `GET` restituisce 204 se il logo non c'è.
+
+Il canale SDI è un'interfaccia (`SdiGateway`): oggi salva l'XML su disco (`sdi-out/`) per il
+caricamento manuale sul portale *Fatture e Corrispettivi*; per l'invio automatico va aggiunta
+un'implementazione verso un intermediario accreditato (Aruba, InfoCert, ...).
+
+### Prima nota e contabilità minima
+Piano dei conti semplificato, partita doppia con controllo di quadratura e protocollo annuale,
+registrazioni automatiche (fatture vendita, incassi, fatture fornitori, pagamenti), prima nota di
+cassa/banca con saldo progressivo, bilancio di verifica con risultato d'esercizio, registri IVA
+vendite/acquisti e **liquidazione IVA** mensile/trimestrale (riporto credito, soglia 25,82 €,
+interessi 1%).
+
+## Test
+
+```bash
+cd backend && mvn test
+```
