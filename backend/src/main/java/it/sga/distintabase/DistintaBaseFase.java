@@ -44,6 +44,9 @@ public class DistintaBaseFase extends TenantOwnedEntity {
 
     private String note;
 
+    /** Materiali accessori della fase: attrezzature, utensili, maschere. */
+    private String attrezzature;
+
     /** Minuti complessivi per lavorare {@code pezzi} pezzi: attrezzaggio + ciclo × pezzi. */
     public BigDecimal tempoTotale(BigDecimal pezzi) {
         return tempoAttrezzaggio.add(tempoCiclo.multiply(pezzi));

@@ -10,6 +10,7 @@ propria, creata se manca, per non toccare i dati dell'azienda `demo`.
 | `prova-vendite.mjs` | Offerte, ordini clienti, DDT, fatture differite e immediate, evasione e impegnato |
 | `prova-correzioni.mjs` | Correzioni emerse scrivendo il manuale |
 | `prova-stampe.mjs` | Stampe PDF, logo dell'azienda, note di credito con fattura collegata |
+| `prova-distinta-avanzata.mjs` | Esempi della dispensa sulla distinta base: pala da neve (esplosione, implosione, livelli, eliminazione), hamburger (piano netto), famiglia, auto per opzioni (configuratore e vincoli), fantasma, distinta combinata, lead time, distinte uguali |
 
 ```bash
 node tests/api/prova-fondamenta.mjs

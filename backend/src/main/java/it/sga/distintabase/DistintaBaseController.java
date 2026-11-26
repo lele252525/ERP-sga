@@ -6,6 +6,16 @@ import it.sga.distintabase.DistintaBaseDto.AnalisiTempi;
 import it.sga.distintabase.DistintaBaseDto.Dettaglio;
 import it.sga.distintabase.DistintaBaseDto.Esplosione;
 import it.sga.distintabase.DistintaBaseDto.Impiego;
+import it.sga.distintabase.DistintaBaseDto.AnalisiEliminazione;
+import it.sga.distintabase.DistintaBaseDto.Configurato;
+import it.sga.distintabase.DistintaBaseDto.GruppoDuplicati;
+import it.sga.distintabase.DistintaBaseDto.Implosione;
+import it.sga.distintabase.DistintaBaseDto.LivelloArticolo;
+import it.sga.distintabase.DistintaBaseDto.Opzioni;
+import it.sga.distintabase.DistintaBaseDto.PianoFabbisogni;
+import it.sga.distintabase.DistintaBaseDto.RichiestaConfigurazione;
+import it.sga.distintabase.DistintaBaseDto.RichiestaPiano;
+import it.sga.distintabase.DistintaBaseDto.Riepilogo;
 import it.sga.distintabase.DistintaBaseDto.Sintesi;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -28,9 +38,11 @@ import java.util.List;
 public class DistintaBaseController {
 
     private final DistintaBaseService service;
+    private final AnalisiStrutturaService analisi;
 
-    public DistintaBaseController(DistintaBaseService service) {
+    public DistintaBaseController(DistintaBaseService service, AnalisiStrutturaService analisi) {
         this.service = service;
+        this.analisi = analisi;
     }
 
     @GetMapping
@@ -85,9 +97,78 @@ public class DistintaBaseController {
         service.elimina(id);
     }
 
+    /**
+     * Esplosione multilivello. {@code vista}: PRODUZIONE (default) o TECNICA; {@code completa=true}
+     * mostra tutte le alternative e gli accessori (struttura "con tutte le opzioni").
+     */
     @GetMapping("/{id}/esplosione")
-    public Esplosione esplosione(@PathVariable Long id, @RequestParam(defaultValue = "1") BigDecimal quantita) {
-        return service.esplodi(id, quantita);
+    public Esplosione esplosione(@PathVariable Long id, @RequestParam(defaultValue = "1") BigDecimal quantita,
+                                 @RequestParam(required = false) VistaDistinta vista,
+                                 @RequestParam(defaultValue = "false") boolean completa) {
+        return service.esplodi(id, quantita, vista, completa);
+    }
+
+    /** Esplosione riepilogativa: ogni codice una volta, livelli, profilo di numerosità, lead time cumulativo. */
+    @GetMapping("/{id}/riepilogo")
+    public Riepilogo riepilogo(@PathVariable Long id, @RequestParam(defaultValue = "1") BigDecimal quantita,
+                               @RequestParam(required = false) VistaDistinta vista) {
+        return analisi.riepilogo(id, quantita, vista);
+    }
+
+    /** Questionario del configuratore: gruppi di varianti, accessori, parametri e vincoli. */
+    @GetMapping("/{id}/opzioni")
+    public Opzioni opzioni(@PathVariable Long id) {
+        return service.opzioni(id);
+    }
+
+    /**
+     * Configuratore (calcolo, non salva nulla): {@code scelte} e {@code escluse} sono id di righe
+     * separati da virgola, {@code parametri} coppie {@code CODICE:valore} separate da virgola.
+     */
+    @GetMapping("/{id}/configura")
+    public Configurato configura(@PathVariable Long id, @RequestParam(defaultValue = "1") BigDecimal quantita,
+                                 @RequestParam(required = false) String scelte,
+                                 @RequestParam(required = false) String escluse,
+                                 @RequestParam(required = false) String parametri) {
+        return service.configura(id, new RichiestaConfigurazione(quantita, VistaDistinta.PRODUZIONE,
+                Parametri.id(scelte), Parametri.id(escluse), Parametri.valori(parametri)));
+    }
+
+    /** Low-level code di tutti i codici delle distinte in uso. */
+    @GetMapping("/livelli")
+    public List<LivelloArticolo> livelli() {
+        return analisi.livelli();
+    }
+
+    /** Implosione multilivello: quanto del componente c'è in ogni semilavorato e prodotto. */
+    @GetMapping("/implosione/{articoloId}")
+    public Implosione implosione(@PathVariable Long articoloId) {
+        return analisi.implosione(articoloId);
+    }
+
+    /** Prima di eliminare un codice: dove è usato e componenti usati solo da lui. */
+    @GetMapping("/eliminazione/{articoloId}")
+    public AnalisiEliminazione eliminazione(@PathVariable Long articoloId) {
+        return analisi.eliminazione(articoloId);
+    }
+
+    /** Distinte in uso uguali tra loro (standardizzazione). */
+    @GetMapping("/duplicati")
+    public List<GruppoDuplicati> duplicati() {
+        return analisi.duplicati();
+    }
+
+    /**
+     * Piano dei fabbisogni di più prodotti (calcolo, non salva nulla): {@code righe} coppie
+     * {@code articoloId:quantità} separate da virgola. {@code netto=false} dà i fabbisogni lordi.
+     */
+    @GetMapping("/piano-fabbisogni")
+    public PianoFabbisogni piano(@RequestParam String righe,
+                                 @RequestParam(required = false) Long depositoId,
+                                 @RequestParam(required = false) Boolean netto,
+                                 @RequestParam(required = false) Boolean impegni,
+                                 @RequestParam(required = false) Boolean scorta) {
+        return analisi.piano(new RichiestaPiano(Parametri.voci(righe), depositoId, netto, impegni, scorta));
     }
 
     /** Tab "Costi": materiali + lavorazioni. Senza quantità si usa il lotto standard della distinta. */

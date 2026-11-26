@@ -82,6 +82,12 @@ public class OrdineProduzione extends AuditedEntity {
     private String motivoStorno;
     private String note;
 
+    /** Scelte di configurazione in forma compatta (distinta per opzioni), per ricalcolare i materiali. */
+    private String configurazione;
+
+    /** Scelte di configurazione leggibili (es. "COLORE: BLU; L = 1,2 M"). */
+    private String configurazioneDescrizione;
+
     @OneToMany(mappedBy = "ordine", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("posizione ASC, id ASC")
     private List<OrdineProduzioneRiga> righe = new ArrayList<>();

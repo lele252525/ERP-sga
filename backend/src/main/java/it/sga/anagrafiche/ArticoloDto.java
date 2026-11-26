@@ -2,6 +2,8 @@ package it.sga.anagrafiche;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -22,13 +24,26 @@ public record ArticoloDto(
         @DecimalMin("0") BigDecimal scortaMinima,
         Boolean gestitoAMagazzino,
         Boolean attivo,
-        String note
+        String note,
+        /** Famiglia (raggruppamento di codici con caratteristiche comuni). */
+        @Size(max = 50) String famiglia,
+        /** Giorni di approvvigionamento o di produzione. */
+        @Min(0) @Max(3650) Integer leadTimeGiorni,
+        /** Lotto di riordino (0 = nessun arrotondamento degli ordini suggeriti). */
+        @DecimalMin("0") BigDecimal lottoRiordino,
+        /** Fornitore abituale (soggetto fornitore). */
+        Long fornitoreId,
+        /** Sola lettura. */
+        String fornitoreNome
 ) {
 
     public static ArticoloDto from(Articolo a) {
         return new ArticoloDto(a.getId(), a.getCodice(), a.getDescrizione(), a.getTipo(), a.getUnitaMisura(),
                 a.getPrezzoAcquisto(), a.getPrezzoVendita(), a.getAliquotaIva(), a.getNaturaIva(),
-                a.getScortaMinima(), a.isGestitoAMagazzino(), a.isAttivo(), a.getNote());
+                a.getScortaMinima(), a.isGestitoAMagazzino(), a.isAttivo(), a.getNote(), a.getFamiglia(),
+                a.getLeadTimeGiorni(), a.getLottoRiordino(),
+                a.getFornitore() == null ? null : a.getFornitore().getId(),
+                a.getFornitore() == null ? null : a.getFornitore().getNomeVisualizzato());
     }
 
     void applyTo(Articolo a) {
@@ -41,9 +56,13 @@ public record ArticoloDto(
         a.setAliquotaIva(aliquotaIva == null ? BigDecimal.valueOf(22) : aliquotaIva);
         a.setNaturaIva(naturaIva == null || naturaIva.isBlank() ? null : naturaIva);
         a.setScortaMinima(nz(scortaMinima));
-        a.setGestitoAMagazzino(gestitoAMagazzino == null ? tipo != TipoArticolo.SERVIZIO : gestitoAMagazzino);
+        a.setGestitoAMagazzino(tipo != TipoArticolo.FITTIZIO
+                && (gestitoAMagazzino == null ? tipo != TipoArticolo.SERVIZIO : gestitoAMagazzino));
         a.setAttivo(attivo == null || attivo);
         a.setNote(note);
+        a.setFamiglia(famiglia == null || famiglia.isBlank() ? null : famiglia.trim().toUpperCase());
+        a.setLeadTimeGiorni(leadTimeGiorni == null ? 0 : leadTimeGiorni);
+        a.setLottoRiordino(nz(lottoRiordino));
     }
 
     private static BigDecimal nz(BigDecimal v) {

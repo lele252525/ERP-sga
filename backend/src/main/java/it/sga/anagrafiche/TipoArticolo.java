@@ -5,5 +5,7 @@ public enum TipoArticolo {
     SEMILAVORATO,
     PRODOTTO_FINITO,
     MERCE,
-    SERVIZIO
+    SERVIZIO,
+    /** Codice di pianificazione (famiglia, prodotto medio, modulo, opzione): non esiste fisicamente. */
+    FITTIZIO
 }

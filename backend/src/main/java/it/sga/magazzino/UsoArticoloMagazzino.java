@@ -10,15 +10,25 @@ import java.util.Optional;
 class UsoArticoloMagazzino implements UsoArticolo {
 
     private final MovimentoMagazzinoRepository movimenti;
+    private final RegistroMagazzino registro;
 
-    UsoArticoloMagazzino(MovimentoMagazzinoRepository movimenti) {
+    UsoArticoloMagazzino(MovimentoMagazzinoRepository movimenti, RegistroMagazzino registro) {
         this.movimenti = movimenti;
+        this.registro = registro;
     }
 
     @Override
     public Optional<String> bloccaCambioUnita(Long articoloId) {
         return movimenti.existsByArticoloId(articoloId)
                 ? Optional.of("ha già movimenti di magazzino")
+                : Optional.empty();
+    }
+
+    /** Con una giacenza diversa da zero l'articolo resta gestito a magazzino: la merce c'è. */
+    @Override
+    public Optional<String> bloccaGestioneMagazzino(Long articoloId) {
+        return registro.saldo(articoloId, null).signum() != 0
+                ? Optional.of("ha una giacenza diversa da zero")
                 : Optional.empty();
     }
 }

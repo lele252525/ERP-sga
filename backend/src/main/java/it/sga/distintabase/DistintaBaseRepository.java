@@ -33,6 +33,16 @@ public interface DistintaBaseRepository extends JpaRepository<DistintaBase, Long
             """)
     List<DistintaBaseRiga> doveUsato(@Param("articoloId") Long articoloId);
 
+    /** Versioni rilasciate con righe e componenti: la struttura in uso di tutta l'azienda. */
+    @Query("""
+            select distinct d from DistintaBase d
+              join fetch d.articolo
+              left join fetch d.righe r
+              left join fetch r.componente
+            where d.stato = it.sga.distintabase.StatoDistinta.RILASCIATA
+            """)
+    List<DistintaBase> rilasciateConRighe();
+
     @Query("select count(r) from DistintaBaseRiga r where r.distinta.id = :distintaId")
     long contaRighe(@Param("distintaId") Long distintaId);
 }

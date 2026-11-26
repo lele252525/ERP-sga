@@ -11,4 +11,9 @@ public interface UsoArticolo {
 
     /** Motivo per cui l'unità base dell'articolo non si può più cambiare, se c'è. */
     Optional<String> bloccaCambioUnita(Long articoloId);
+
+    /** Motivo per cui l'articolo non può smettere di essere gestito a magazzino, se c'è. */
+    default Optional<String> bloccaGestioneMagazzino(Long articoloId) {
+        return Optional.empty();
+    }
 }

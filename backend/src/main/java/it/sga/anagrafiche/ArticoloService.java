@@ -19,11 +19,14 @@ public class ArticoloService {
     private final ArticoloRepository repository;
     private final UnitaMisuraRepository unita;
     private final List<UsoArticolo> usi;
+    private final SoggettoRepository soggetti;
 
-    public ArticoloService(ArticoloRepository repository, UnitaMisuraRepository unita, List<UsoArticolo> usi) {
+    public ArticoloService(ArticoloRepository repository, UnitaMisuraRepository unita, List<UsoArticolo> usi,
+                           SoggettoRepository soggetti) {
         this.repository = repository;
         this.unita = unita;
         this.usi = usi;
+        this.soggetti = soggetti;
     }
 
     @Transactional(readOnly = true)
@@ -56,6 +59,7 @@ public class ArticoloService {
                 "Esiste già un articolo con codice " + dto.codice());
         var articolo = new Articolo();
         dto.applyTo(articolo);
+        applicaFornitore(articolo, dto.fornitoreId());
         valida(articolo);
         validaUnita(articolo);
         return ArticoloDto.from(repository.save(articolo));
@@ -66,9 +70,20 @@ public class ArticoloService {
         BusinessException.check(!repository.existsByCodiceAndIdNot(dto.codice().trim().toUpperCase(), id),
                 "Esiste già un articolo con codice " + dto.codice());
         var unitaPrima = articolo.getUnitaMisura();
+        var gestitoPrima = articolo.isGestitoAMagazzino();
         dto.applyTo(articolo);
+        applicaFornitore(articolo, dto.fornitoreId());
         valida(articolo);
         validaUnita(articolo);
+        if (gestitoPrima && !articolo.isGestitoAMagazzino()) {
+            for (var uso : usi) {
+                uso.bloccaGestioneMagazzino(id).ifPresent(motivo -> {
+                    throw new BusinessException(articolo.getCodice() + " non può diventare "
+                            + (articolo.getTipo() == TipoArticolo.FITTIZIO ? "fittizio" : "non gestito a magazzino")
+                            + ": " + motivo);
+                });
+            }
+        }
         if (!unitaPrima.equals(articolo.getUnitaMisura())) {
             for (var uso : usi) {
                 uso.bloccaCambioUnita(id).ifPresent(motivo -> {
@@ -87,6 +102,17 @@ public class ArticoloService {
 
     public Articolo trova(Long id) {
         return Repositories.trova(repository, id, "Articolo");
+    }
+
+    private void applicaFornitore(Articolo a, Long fornitoreId) {
+        if (fornitoreId == null) {
+            a.setFornitore(null);
+            return;
+        }
+        var fornitore = Repositories.trova(soggetti, fornitoreId, "Fornitore");
+        BusinessException.check(fornitore.getTipo() != TipoSoggetto.CLIENTE,
+                fornitore.getNomeVisualizzato() + " è un cliente, non un fornitore");
+        a.setFornitore(fornitore);
     }
 
     private void validaUnita(Articolo a) {

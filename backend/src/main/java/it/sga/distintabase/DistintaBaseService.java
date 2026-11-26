@@ -11,16 +11,25 @@ import it.sga.common.Repositories;
 import it.sga.distintabase.DistintaBaseDto.AnalisiCosti;
 import it.sga.distintabase.DistintaBaseDto.AnalisiFabbisogni;
 import it.sga.distintabase.DistintaBaseDto.AnalisiTempi;
+import it.sga.distintabase.DistintaBaseDto.Configurato;
 import it.sga.distintabase.DistintaBaseDto.Dettaglio;
+import it.sga.distintabase.DistintaBaseDto.DomandaParametro;
 import it.sga.distintabase.DistintaBaseDto.Esplosione;
 import it.sga.distintabase.DistintaBaseDto.Fabbisogno;
+import it.sga.distintabase.DistintaBaseDto.Facoltativa;
 import it.sga.distintabase.DistintaBaseDto.Fase;
+import it.sga.distintabase.DistintaBaseDto.GruppoOpzioni;
 import it.sga.distintabase.DistintaBaseDto.Impiego;
 import it.sga.distintabase.DistintaBaseDto.Lavorazione;
 import it.sga.distintabase.DistintaBaseDto.Nodo;
+import it.sga.distintabase.DistintaBaseDto.Opzione;
+import it.sga.distintabase.DistintaBaseDto.Opzioni;
+import it.sga.distintabase.DistintaBaseDto.Parametro;
+import it.sga.distintabase.DistintaBaseDto.RichiestaConfigurazione;
 import it.sga.distintabase.DistintaBaseDto.Riga;
 import it.sga.distintabase.DistintaBaseDto.Sintesi;
 import it.sga.distintabase.DistintaBaseDto.TempoReparto;
+import it.sga.distintabase.DistintaBaseDto.Vincolo;
 import it.sga.distintabase.DistintaBaseDto.VoceMateriale;
 import it.sga.magazzino.CostiRiferimento;
 import it.sga.magazzino.MagazzinoService;
@@ -33,32 +42,48 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
  * Distinta base multilivello: versioni con stati (bozza, rilasciata, obsoleta), ciclo di lavorazione,
- * esplosione, costi (materiali + lavorazioni), tempi, fabbisogni e "dove usato".
+ * esplosione, costi (materiali + lavorazioni), tempi, fabbisogni, "dove usato" e configuratore.
  * <p>
  * <b>Versioni</b>: solo la bozza si modifica. Il rilascio controlla la struttura e rende la versione
  * immutabile; la versione rilasciata in precedenza diventa obsoleta. Esplosioni e calcoli usano
  * sempre la versione rilasciata dei semilavorati.
  * <p>
+ * <b>Tipologie di distinta</b>:
+ * <ul>
+ *   <li><b>combinata</b>: ogni riga appartiene alla vista tecnica, a quella di produzione o a entrambe;
+ *       produzione, costi, fabbisogni e impegni usano la vista di produzione;</li>
+ *   <li><b>per opzioni</b>: gruppi di varianti (una sola alternativa), accessori facoltativi, parametri
+ *       numerici e vincoli; quello che la configurazione non dice prende la scelta predefinita;</li>
+ *   <li><b>fantasma</b>: un componente non gestito a magazzino con distinta rilasciata non si preleva:
+ *       si prelevano i suoi componenti e si aggiungono le sue lavorazioni;</li>
+ *   <li><b>di pianificazione</b> (famiglia, super bill, modulare): distinta di un codice fittizio, con le
+ *       quantità usate come coefficienti d'uso (es. 0,45 = 45% del mix); non si produce.</li>
+ * </ul>
+ * <p>
  * <b>Regole di calcolo</b> per una quantità Q dell'articolo:
  * <ul>
- *   <li>quantità dei componenti nell'unità base: quantità della riga × fattore di conversione,
- *       maggiorata dello scarto;</li>
+ *   <li>quantità dei componenti nell'unità base: quantità della riga × fattore di conversione
+ *       (× valore del parametro), maggiorata dello scarto;</li>
  *   <li>materiali: costo di riferimento delle foglie dell'esplosione (politica di costo dell'azienda)
  *       × quantità necessaria;</li>
  *   <li>fase interna: minuti = attrezzaggio + ciclo × pezzi, costo = minuti / 60 × costo orario;</li>
  *   <li>fase esterna (terzista): costo = pezzi × costo per pezzo;</li>
  *   <li>i semilavorati con distinta rilasciata sono calcolati per la quantità richiesta dal padre,
  *       quindi anche il loro attrezzaggio si ripartisce su quella quantità;</li>
- *   <li>costo standard = costo unitario calcolato sul lotto standard della distinta.</li>
+ *   <li>costo standard = costo unitario calcolato sul lotto standard della distinta;</li>
+ *   <li>profilo temporale: un codice va avviato (o ordinato) il suo lead time prima che serva al padre;
+ *       il lead time cumulativo è il percorso più lungo fino alla consegna.</li>
  * </ul>
  */
 @Service
@@ -66,7 +91,7 @@ import java.util.stream.Collectors;
 public class DistintaBaseService {
 
     /** Protezione contro strutture anomale: profondità massima dell'esplosione. */
-    private static final int PROFONDITA_MASSIMA = 25;
+    static final int PROFONDITA_MASSIMA = 25;
     private static final int SCALA_CALCOLO = 10;
 
     private final DistintaBaseRepository repository;
@@ -94,7 +119,8 @@ public class DistintaBaseService {
         return repository.elenco().stream()
                 .map(d -> new Sintesi(d.getId(), d.getArticolo().getId(), d.getArticolo().getCodice(),
                         d.getArticolo().getDescrizione(), d.getArticolo().getTipo(), d.getVersione(),
-                        d.getDescrizione(), d.isAttiva(), d.getRighe().size(), d.getFasi().size(), d.getStato()))
+                        d.getDescrizione(), d.isAttiva(), d.getRighe().size(), d.getFasi().size(), d.getStato(),
+                        d.isPianificazione(), d.isConfigurabile()))
                 .toList();
     }
 
@@ -109,8 +135,9 @@ public class DistintaBaseService {
      */
     public Dettaglio crea(Dettaglio dto) {
         var padre = articoloService.trova(dto.articoloId());
-        BusinessException.check(padre.getTipo() == TipoArticolo.PRODOTTO_FINITO || padre.getTipo() == TipoArticolo.SEMILAVORATO,
-                "La distinta base si può definire solo per prodotti finiti o semilavorati");
+        BusinessException.check(padre.getTipo() == TipoArticolo.PRODOTTO_FINITO || padre.getTipo() == TipoArticolo.SEMILAVORATO
+                        || padre.getTipo() == TipoArticolo.FITTIZIO,
+                "La distinta base si può definire solo per prodotti finiti, semilavorati o codici fittizi");
         var distinta = new DistintaBase();
         distinta.setArticolo(padre);
         distinta.setVersione(repository.ultimaVersione(padre.getId()) + 1);
@@ -146,7 +173,14 @@ public class DistintaBaseService {
         BusinessException.check(!distinta.getRighe().isEmpty(), "Una distinta senza componenti non si rilascia");
         for (var riga : distinta.getRighe()) {
             verificaCiclo(distinta.getArticolo(), riga.getComponente());
+            if (riga.getComponente().getTipo() == TipoArticolo.FITTIZIO) {
+                BusinessException.check(repository.rilasciata(riga.getComponente().getId()).isPresent(),
+                        "Il codice fittizio " + riga.getComponente().getCodice()
+                                + " non ha una distinta in uso: rilasciala prima di usarlo come componente");
+            }
         }
+        // La configurazione predefinita deve essere ammessa dai vincoli
+        new Risolutore(Configurazione.PRODUZIONE).risolvi(distinta);
         repository.rilasciata(distinta.getArticolo().getId()).ifPresent(precedente -> {
             precedente.setStato(StatoDistinta.OBSOLETA);
             repository.saveAndFlush(precedente);
@@ -167,7 +201,7 @@ public class DistintaBaseService {
         return toDettaglio(repository.saveAndFlush(distinta));
     }
 
-    /** Nuova versione in bozza, copia di quella indicata (componenti, unità, ciclo e lotto standard). */
+    /** Nuova versione in bozza, copia di quella indicata (componenti, ciclo, parametri, vincoli e lotto standard). */
     public Dettaglio nuovaVersione(Long id) {
         var origine = trova(id);
         var copia = new DistintaBase();
@@ -187,6 +221,11 @@ public class DistintaBaseService {
             riga.setFattoreConversione(unitaService.fattore(r.getComponente(), r.getUnitaMisura()));
             riga.setScartoPercentuale(r.getScartoPercentuale());
             riga.setNote(r.getNote());
+            riga.setVista(r.getVista());
+            riga.setVariante(r.getVariante());
+            riga.setOpzionale(r.isOpzionale());
+            riga.setPredefinita(r.isPredefinita());
+            riga.setParametro(r.getParametro());
             copia.aggiungiRiga(riga);
         }
         for (var f : origine.getFasi()) {
@@ -197,7 +236,26 @@ public class DistintaBaseService {
             fase.setTempoAttrezzaggio(f.getTempoAttrezzaggio());
             fase.setTempoCiclo(f.getTempoCiclo());
             fase.setNote(f.getNote());
+            fase.setAttrezzature(f.getAttrezzature());
             copia.aggiungiFase(fase);
+        }
+        for (var p : origine.getParametri()) {
+            var parametro = new DistintaParametro();
+            parametro.setCodice(p.getCodice());
+            parametro.setDescrizione(p.getDescrizione());
+            parametro.setUnitaMisura(p.getUnitaMisura());
+            parametro.setMinimo(p.getMinimo());
+            parametro.setMassimo(p.getMassimo());
+            parametro.setPredefinito(p.getPredefinito());
+            copia.aggiungiParametro(parametro);
+        }
+        for (var v : origine.getVincoli()) {
+            var vincolo = new DistintaVincolo();
+            vincolo.setTipo(v.getTipo());
+            vincolo.setSe(v.getSe());
+            vincolo.setAllora(v.getAllora());
+            vincolo.setNote(v.getNote());
+            copia.aggiungiVincolo(vincolo);
         }
         return toDettaglio(repository.saveAndFlush(copia));
     }
@@ -235,12 +293,15 @@ public class DistintaBaseService {
         if (dto.lottoStandard() != null) {
             distinta.setLottoStandard(dto.lottoStandard());
         }
-        Set<Long> componentiUsati = new HashSet<>();
+        if (dto.parametri() != null) {
+            applicaParametri(distinta, dto.parametri());
+        }
+        Set<String> codiciParametri = distinta.getParametri().stream().map(DistintaParametro::getCodice)
+                .collect(Collectors.toSet());
+        List<DistintaBaseRiga> inserite = new ArrayList<>();
         int posizione = 0;
         for (var r : dto.righe()) {
             var componente = articoloService.trova(r.componenteId());
-            BusinessException.check(componentiUsati.add(componente.getId()),
-                    "Il componente " + componente.getCodice() + " è presente più volte");
             BusinessException.check(componente.getTipo() != TipoArticolo.SERVIZIO,
                     "Un servizio non può essere componente di una distinta");
             verificaCiclo(distinta.getArticolo(), componente);
@@ -256,10 +317,95 @@ public class DistintaBaseService {
             riga.setFattoreConversione(unitaService.fattore(componente, unita));
             riga.setScartoPercentuale(r.scartoPercentuale() == null ? BigDecimal.ZERO : r.scartoPercentuale());
             riga.setNote(r.note());
+            riga.setVista(r.vista() == null ? VistaDistinta.TUTTE : r.vista());
+            riga.setVariante(r.variante() == null || r.variante().isBlank() ? null : r.variante().trim().toUpperCase());
+            riga.setOpzionale(Boolean.TRUE.equals(r.opzionale()));
+            BusinessException.check(!(riga.isOpzionale() && riga.getVariante() != null),
+                    componente.getCodice() + ": una riga è o un'alternativa di un gruppo o un accessorio facoltativo, non entrambe");
+            riga.setPredefinita(riga.isCondizionata() && Boolean.TRUE.equals(r.predefinita()));
+            var parametro = r.parametro() == null || r.parametro().isBlank() ? null : r.parametro().trim().toUpperCase();
+            BusinessException.check(parametro == null || codiciParametri.contains(parametro),
+                    componente.getCodice() + ": il parametro " + parametro + " non è definito nella distinta");
+            riga.setParametro(parametro);
+            for (var altra : inserite) {
+                BusinessException.check(!altra.getComponente().getId().equals(componente.getId())
+                                || altra.isCondizionata() || riga.isCondizionata()
+                                || !altra.getVista().compareIn(riga.getVista()),
+                        "Il componente " + componente.getCodice() + " è presente più volte nella stessa vista");
+            }
+            inserite.add(riga);
             distinta.aggiungiRiga(riga);
+        }
+        Map<String, Long> predefinitePerGruppo = inserite.stream().filter(r -> r.getVariante() != null && r.isPredefinita())
+                .collect(Collectors.groupingBy(DistintaBaseRiga::getVariante, Collectors.counting()));
+        predefinitePerGruppo.forEach((gruppo, n) -> BusinessException.check(n <= 1,
+                "Nel gruppo " + gruppo + " una sola alternativa può essere predefinita"));
+        if (distinta.getArticolo().getTipo() == TipoArticolo.FITTIZIO) {
+            BusinessException.check(dto.fasi() == null || dto.fasi().isEmpty(),
+                    "Un codice fittizio non si lavora: la sua distinta non ha ciclo di lavorazione");
         }
         if (dto.fasi() != null) {
             applicaFasi(distinta, dto.fasi());
+        }
+        applicaVincoli(distinta, dto.vincoli());
+    }
+
+    private static void applicaParametri(DistintaBase distinta, List<Parametro> parametri) {
+        Map<String, DistintaParametro> esistenti = new HashMap<>();
+        distinta.getParametri().forEach(p -> esistenti.put(p.getCodice(), p));
+        Set<String> visti = new HashSet<>();
+        for (var p : parametri) {
+            var codice = p.codice().trim().toUpperCase();
+            BusinessException.check(visti.add(codice), "Il parametro " + codice + " è indicato più volte");
+            BusinessException.check(p.minimo() == null || p.massimo() == null || p.minimo().compareTo(p.massimo()) <= 0,
+                    "Parametro " + codice + ": il minimo supera il massimo");
+            BusinessException.check(p.predefinito() == null
+                            || ((p.minimo() == null || p.predefinito().compareTo(p.minimo()) >= 0)
+                            && (p.massimo() == null || p.predefinito().compareTo(p.massimo()) <= 0)),
+                    "Parametro " + codice + ": il valore proposto è fuori dall'intervallo");
+            var parametro = esistenti.getOrDefault(codice, new DistintaParametro());
+            parametro.setCodice(codice);
+            parametro.setDescrizione(p.descrizione() == null || p.descrizione().isBlank() ? null : p.descrizione().trim());
+            parametro.setUnitaMisura(p.unitaMisura() == null || p.unitaMisura().isBlank() ? null : p.unitaMisura().trim().toUpperCase());
+            parametro.setMinimo(p.minimo());
+            parametro.setMassimo(p.massimo());
+            parametro.setPredefinito(p.predefinito());
+            if (parametro.getDistinta() == null) {
+                distinta.aggiungiParametro(parametro);
+            }
+        }
+        distinta.getParametri().removeIf(p -> !visti.contains(p.getCodice()));
+    }
+
+    /**
+     * Vincoli tra componenti condizionati della distinta. Con {@code null} restano quelli esistenti,
+     * tranne quelli i cui componenti non sono più righe condizionate (tolti senza errore).
+     */
+    private void applicaVincoli(DistintaBase distinta, List<Vincolo> vincoli) {
+        Set<Long> condizionati = distinta.getRighe().stream().filter(DistintaBaseRiga::isCondizionata)
+                .map(r -> r.getComponente().getId()).collect(Collectors.toSet());
+        if (vincoli == null) {
+            distinta.getVincoli().removeIf(v -> !condizionati.contains(v.getSe().getId())
+                    || !condizionati.contains(v.getAllora().getId()));
+            return;
+        }
+        distinta.getVincoli().clear();
+        Set<String> visti = new HashSet<>();
+        for (var v : vincoli) {
+            var se = articoloService.trova(v.seComponenteId());
+            var allora = articoloService.trova(v.alloraComponenteId());
+            BusinessException.check(!se.getId().equals(allora.getId()), "Un vincolo collega due componenti diversi");
+            BusinessException.check(condizionati.contains(se.getId()) && condizionati.contains(allora.getId()),
+                    "Vincolo " + se.getCodice() + " / " + allora.getCodice()
+                            + ": i vincoli collegano solo alternative di varianti o accessori facoltativi");
+            BusinessException.check(visti.add(v.tipo() + ":" + se.getId() + ":" + allora.getId()),
+                    "Vincolo " + se.getCodice() + " / " + allora.getCodice() + " indicato più volte");
+            var vincolo = new DistintaVincolo();
+            vincolo.setTipo(v.tipo());
+            vincolo.setSe(se);
+            vincolo.setAllora(allora);
+            vincolo.setNote(v.note() == null || v.note().isBlank() ? null : v.note().trim());
+            distinta.aggiungiVincolo(vincolo);
         }
     }
 
@@ -286,6 +432,7 @@ public class DistintaBaseService {
             fase.setTempoAttrezzaggio(f.tempoAttrezzaggio() == null ? BigDecimal.ZERO : f.tempoAttrezzaggio());
             fase.setTempoCiclo(f.tempoCiclo() == null ? BigDecimal.ZERO : f.tempoCiclo());
             fase.setNote(f.note());
+            fase.setAttrezzature(f.attrezzature() == null || f.attrezzature().isBlank() ? null : f.attrezzature().trim());
             distinta.aggiungiFase(fase);
         }
     }
@@ -317,11 +464,85 @@ public class DistintaBaseService {
 
     // ------------------------------------------------------------------ esplosione, costi e tempi
 
+    /**
+     * Esplosione multilivello. {@code vista} sceglie la distinta tecnica o di produzione (default);
+     * {@code completa} mostra tutte le alternative e gli accessori (prodotto "con tutte le opzioni").
+     */
     @Transactional(readOnly = true)
-    public Esplosione esplodi(Long id, BigDecimal quantita) {
+    public Esplosione esplodi(Long id, BigDecimal quantita, VistaDistinta vista, boolean completa) {
         var distinta = trova(id);
         var q = quantita == null ? BigDecimal.ONE : quantita;
-        return new Esplosione(distinta.getId(), q, calcola(distinta, q, magazzinoService.costiRiferimento()).radice);
+        var v = vista == null ? VistaDistinta.PRODUZIONE : vista;
+        var cfg = completa ? Configurazione.completa(v) : Configurazione.vista(v);
+        var c = calcola(distinta, q, magazzinoService.costiRiferimento(), cfg);
+        return new Esplosione(distinta.getId(), q, c.radice, v, c.risolutore.descrizione(), c.leadTimeCumulativo, completa);
+    }
+
+    @Transactional(readOnly = true)
+    public Esplosione esplodi(Long id, BigDecimal quantita) {
+        return esplodi(id, quantita, VistaDistinta.PRODUZIONE, false);
+    }
+
+    /** Configuratore: applica scelte e parametri, controlla i vincoli, restituisce struttura e costo. */
+    @Transactional(readOnly = true)
+    public Configurato configura(Long id, RichiestaConfigurazione req) {
+        var distinta = trova(id);
+        var q = req.quantita() == null ? BigDecimal.ONE : req.quantita();
+        var c = calcola(distinta, q, magazzinoService.costiRiferimento(), req.configurazione());
+        c.risolutore.verificaScelte();
+        var lavorazioni = c.costoInterne.add(c.costoEsterne);
+        return new Configurato(distinta.getId(), q, c.risolutore.descrizione(), c.radice, euro(c.costoMateriali),
+                euro(lavorazioni), quattro(c.costoUnitario), euro(c.costoMateriali.add(lavorazioni)), c.leadTimeCumulativo);
+    }
+
+    /**
+     * Questionario del configuratore: gruppi di varianti, accessori e parametri della distinta e dei
+     * semilavorati (versioni rilasciate) di tutta la struttura, con i vincoli.
+     */
+    @Transactional(readOnly = true)
+    public Opzioni opzioni(Long id) {
+        var distinta = trova(id);
+        List<GruppoOpzioni> gruppi = new ArrayList<>();
+        List<Facoltativa> facoltative = new ArrayList<>();
+        Map<String, DomandaParametro> parametri = new LinkedHashMap<>();
+        List<Vincolo> vincoli = new ArrayList<>();
+        raccogliOpzioni(distinta, gruppi, facoltative, parametri, vincoli, new HashSet<>(), 0);
+        return new Opzioni(distinta.getId(), gruppi, facoltative, List.copyOf(parametri.values()), vincoli);
+    }
+
+    private void raccogliOpzioni(DistintaBase d, List<GruppoOpzioni> gruppi, List<Facoltativa> facoltative,
+                                 Map<String, DomandaParametro> parametri, List<Vincolo> vincoli, Set<Long> visitate,
+                                 int livello) {
+        BusinessException.check(livello <= PROFONDITA_MASSIMA, "Struttura della distinta troppo profonda o circolare");
+        if (!visitate.add(d.getId())) {
+            return;
+        }
+        var codice = d.getArticolo().getCodice();
+        var righe = d.getRighe().stream().filter(r -> r.getVista().compareIn(VistaDistinta.PRODUZIONE)).toList();
+        Map<String, List<Opzione>> perGruppo = new LinkedHashMap<>();
+        for (var r : righe) {
+            var o = new Opzione(r.getId(), r.getComponente().getId(), r.getComponente().getCodice(),
+                    r.getComponente().getDescrizione(), r.getQuantita(),
+                    r.getUnitaMisura() == null ? r.getComponente().getUnitaMisura() : r.getUnitaMisura(), r.isPredefinita());
+            if (r.getVariante() != null) {
+                perGruppo.computeIfAbsent(r.getVariante(), k -> new ArrayList<>()).add(o);
+            } else if (r.isOpzionale()) {
+                facoltative.add(new Facoltativa(d.getId(), codice, o));
+            }
+        }
+        perGruppo.forEach((nome, alternative) -> gruppi.add(new GruppoOpzioni(d.getId(), codice, nome, alternative)));
+        Set<String> usati = righe.stream().map(DistintaBaseRiga::getParametro).filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
+        for (var p : d.getParametri()) {
+            if (usati.contains(p.getCodice())) {
+                parametri.putIfAbsent(p.getCodice(), new DomandaParametro(d.getId(), codice, toParametro(p)));
+            }
+        }
+        d.getVincoli().forEach(v -> vincoli.add(toVincolo(v)));
+        for (var r : righe) {
+            repository.rilasciata(r.getComponente().getId())
+                    .ifPresent(sotto -> raccogliOpzioni(sotto, gruppi, facoltative, parametri, vincoli, visitate, livello + 1));
+        }
     }
 
     /** Tab "Costi": materiali e lavorazioni per la quantità indicata (default: lotto standard). */
@@ -330,7 +551,7 @@ public class DistintaBaseService {
         var distinta = trova(id);
         var q = quantita == null ? distinta.getLottoStandard() : quantita;
         var costi = magazzinoService.costiRiferimento();
-        var c = calcola(distinta, q, costi);
+        var c = calcola(distinta, q, costi, Configurazione.PRODUZIONE);
         var materiali = c.materiali.entrySet().stream()
                 .map(e -> {
                     var a = e.getKey();
@@ -352,7 +573,7 @@ public class DistintaBaseService {
     public AnalisiTempi tempi(Long id, BigDecimal quantita) {
         var distinta = trova(id);
         var q = quantita == null ? distinta.getLottoStandard() : quantita;
-        var c = calcola(distinta, q, magazzinoService.costiRiferimento());
+        var c = calcola(distinta, q, magazzinoService.costiRiferimento(), Configurazione.PRODUZIONE);
         var totale = c.tempoAttrezzaggio.add(c.tempoCiclo);
         var reparti = c.reparti.entrySet().stream()
                 .map(e -> new TempoReparto(e.getKey(), minuti(e.getValue()[0]), minuti(e.getValue()[1]),
@@ -367,70 +588,149 @@ public class DistintaBaseService {
     /** Costo standard unitario: materiali + lavorazioni, calcolato sul lotto standard. */
     @Transactional(readOnly = true)
     public BigDecimal costoStandard(DistintaBase distinta) {
-        return quattro(calcola(distinta, distinta.getLottoStandard(), magazzinoService.costiRiferimento()).costoUnitario);
+        return costoStandard(distinta, Configurazione.PRODUZIONE);
+    }
+
+    /** Costo standard unitario di una configurazione, calcolato sul lotto standard. */
+    @Transactional(readOnly = true)
+    public BigDecimal costoStandard(DistintaBase distinta, Configurazione cfg) {
+        return quattro(calcola(distinta, distinta.getLottoStandard(), magazzinoService.costiRiferimento(), cfg).costoUnitario);
     }
 
     /** Costo standard unitario della versione rilasciata dell'articolo, se c'è. */
     @Transactional(readOnly = true)
-    public java.util.Optional<BigDecimal> costoStandard(Articolo articolo) {
+    public Optional<BigDecimal> costoStandard(Articolo articolo) {
         return repository.rilasciata(articolo.getId()).map(this::costoStandard);
     }
 
     /** Versione rilasciata (in uso) dell'articolo, se c'è. */
     @Transactional(readOnly = true)
-    public java.util.Optional<DistintaBase> rilasciata(Long articoloId) {
+    public Optional<DistintaBase> rilasciata(Long articoloId) {
         return repository.rilasciata(articoloId);
     }
 
+    /** Fantasma: non gestito a magazzino e con una distinta in uso (si preleva ciò che contiene). */
+    @Transactional(readOnly = true)
+    public boolean fantasma(Articolo articolo) {
+        return !articolo.isGestitoAMagazzino() && repository.rilasciata(articolo.getId()).isPresent();
+    }
+
     /**
-     * Costo delle sole fasi del ciclo della distinta (senza i livelli inferiori) per la quantità:
-     * è il costo di trasformazione aggiunto quando i componenti si prelevano da magazzino.
+     * Costo delle fasi del ciclo della distinta e dei fantasmi che contiene (senza i livelli prelevati
+     * da magazzino) per la quantità: è il costo di trasformazione aggiunto quando i componenti si
+     * prelevano da magazzino.
      */
     @Transactional(readOnly = true)
     public BigDecimal costoLavorazioniProprie(DistintaBase distinta, BigDecimal quantita) {
+        return costoLavorazioniProprie(distinta, quantita, Configurazione.PRODUZIONE);
+    }
+
+    @Transactional(readOnly = true)
+    public BigDecimal costoLavorazioniProprie(DistintaBase distinta, BigDecimal quantita, Configurazione cfg) {
+        return lavorazioniProprie(distinta, quantita, new Risolutore(cfg), 0);
+    }
+
+    private BigDecimal lavorazioniProprie(DistintaBase distinta, BigDecimal quantita, Risolutore risolutore, int livello) {
+        BusinessException.check(livello <= PROFONDITA_MASSIMA, "Struttura della distinta troppo profonda o circolare");
         BigDecimal costo = BigDecimal.ZERO;
         for (var fase : distinta.getFasi()) {
             var minutiFase = fase.getTempoAttrezzaggio().add(fase.getTempoCiclo().multiply(quantita));
             costo = costo.add(fase.getProcesso().costo(quantita, minutiFase));
         }
+        for (var attiva : risolutore.risolvi(distinta)) {
+            var componente = attiva.riga().getComponente();
+            if (!componente.isGestitoAMagazzino()) {
+                var sotto = repository.rilasciata(componente.getId());
+                if (sotto.isPresent()) {
+                    costo = costo.add(lavorazioniProprie(sotto.get(), attiva.quantita().multiply(quantita), risolutore, livello + 1));
+                }
+            }
+        }
         return costo;
+    }
+
+    /**
+     * Materiali da prelevare per produrre {@code quantita}: righe gestite a magazzino del primo livello
+     * e, attraverso i fantasmi, dei livelli sottostanti. Applica vista di produzione e configurazione.
+     */
+    @Transactional(readOnly = true)
+    public Prelievo.Elenco prelievi(DistintaBase distinta, BigDecimal quantita, Configurazione cfg) {
+        var produzione = new Configurazione(VistaDistinta.PRODUZIONE, cfg.scelte(), cfg.escluse(), cfg.parametri(), false);
+        var risolutore = new Risolutore(produzione);
+        Map<Long, Prelievo> perRiga = new LinkedHashMap<>();
+        raccogliPrelievi(distinta, quantita, risolutore, perRiga, null, 0);
+        risolutore.verificaScelte();
+        return new Prelievo.Elenco(List.copyOf(perRiga.values()), risolutore.descrizione());
+    }
+
+    private void raccogliPrelievi(DistintaBase distinta, BigDecimal quantita, Risolutore risolutore,
+                                  Map<Long, Prelievo> perRiga, Integer posizione, int livello) {
+        BusinessException.check(livello <= PROFONDITA_MASSIMA, "Struttura della distinta troppo profonda o circolare");
+        for (var attiva : risolutore.risolvi(distinta)) {
+            var riga = attiva.riga();
+            var componente = riga.getComponente();
+            var qta = attiva.quantita().multiply(quantita).setScale(4, RoundingMode.HALF_UP);
+            int pos = posizione == null ? riga.getPosizione() : posizione;
+            if (componente.isGestitoAMagazzino()) {
+                perRiga.merge(riga.getId(), new Prelievo(riga.getId(), componente, pos, qta),
+                        (a, b) -> new Prelievo(a.rigaId(), a.articolo(), a.posizione(), a.quantita().add(b.quantita())));
+            } else {
+                var sotto = repository.rilasciata(componente.getId());
+                sotto.ifPresent(d -> raccogliPrelievi(d, qta, risolutore, perRiga, pos, livello + 1));
+            }
+        }
     }
 
     /** Accumula materiali, lavorazioni e tempi durante l'esplosione. Valori non arrotondati. */
     private static final class Calcolo {
         final CostiRiferimento costi;
+        final Risolutore risolutore;
         final Map<Articolo, BigDecimal> materiali = new LinkedHashMap<>();
         final List<Lavorazione> lavorazioni = new ArrayList<>();
         /** reparto -> [minuti attrezzaggio, minuti ciclo] */
         final Map<String, BigDecimal[]> reparti = new LinkedHashMap<>();
+        final Map<Long, Optional<DistintaBase>> rilasciate = new HashMap<>();
         BigDecimal costoMateriali = BigDecimal.ZERO;
         BigDecimal costoInterne = BigDecimal.ZERO;
         BigDecimal costoEsterne = BigDecimal.ZERO;
         BigDecimal tempoAttrezzaggio = BigDecimal.ZERO;
         BigDecimal tempoCiclo = BigDecimal.ZERO;
         BigDecimal costoUnitario;
+        int leadTimeCumulativo;
         Nodo radice;
 
-        Calcolo(CostiRiferimento costi) {
+        Calcolo(CostiRiferimento costi, Configurazione cfg) {
             this.costi = costi;
+            this.risolutore = new Risolutore(cfg);
         }
     }
 
     private record Risultato(Nodo nodo, BigDecimal costoUnitario) {
     }
 
-    private Calcolo calcola(DistintaBase distinta, BigDecimal quantita, CostiRiferimento costi) {
+    private Calcolo calcola(DistintaBase distinta, BigDecimal quantita, CostiRiferimento costi, Configurazione cfg) {
         BusinessException.check(quantita.signum() > 0, "La quantità deve essere maggiore di zero");
-        var c = new Calcolo(costi);
-        var r = nodo(distinta.getArticolo(), distinta, BigDecimal.ONE, quantita, 0, c);
+        var c = new Calcolo(costi, cfg);
+        var articolo = distinta.getArticolo();
+        var r = nodo(articolo, distinta, null, BigDecimal.ONE, quantita, 0, articolo.getLeadTimeGiorni(), c);
         c.radice = r.nodo();
         c.costoUnitario = r.costoUnitario();
         return c;
     }
 
-    private Risultato nodo(Articolo articolo, DistintaBase distinta, BigDecimal perPadre, BigDecimal totale,
-                           int livello, Calcolo calc) {
+    private Optional<DistintaBase> rilasciata(Long articoloId, Calcolo calc) {
+        return calc.rilasciate.computeIfAbsent(articoloId, repository::rilasciata);
+    }
+
+    private Risultato nodo(Articolo articolo, DistintaBase distinta, DistintaBaseRiga riga, BigDecimal perPadre,
+                           BigDecimal totale, int livello, int inizio, Calcolo calc) {
         BusinessException.check(livello <= PROFONDITA_MASSIMA, "Struttura della distinta troppo profonda o circolare");
+        calc.leadTimeCumulativo = Math.max(calc.leadTimeCumulativo, inizio);
+        boolean fantasma = distinta != null && !articolo.isGestitoAMagazzino();
+        Long rigaId = riga == null ? null : riga.getId();
+        boolean condizionata = riga != null && riga.isCondizionata();
+        String variante = riga == null ? null : riga.getVariante();
+        VistaDistinta vista = riga == null ? null : riga.getVista();
         if (distinta == null) {
             var costo = calc.costi.costo(articolo);
             var costoTotale = costo.multiply(totale);
@@ -438,17 +738,19 @@ public class DistintaBaseService {
             calc.costoMateriali = calc.costoMateriali.add(costoTotale);
             var nodo = new Nodo(articolo.getId(), articolo.getCodice(), articolo.getDescrizione(), articolo.getTipo(),
                     articolo.getUnitaMisura(), livello, perPadre, totale, costo, euro(costoTotale),
-                    euro(BigDecimal.ZERO), minuti(BigDecimal.ZERO), List.of());
+                    euro(BigDecimal.ZERO), minuti(BigDecimal.ZERO), List.of(), rigaId, false, condizionata, variante,
+                    vista, articolo.getLeadTimeGiorni(), inizio);
             return new Risultato(nodo, costo);
         }
         // Componenti (prima i livelli inferiori: le loro fasi precedono quelle del padre)
         List<Nodo> figli = new ArrayList<>();
         BigDecimal costoComponenti = BigDecimal.ZERO;
-        for (var riga : distinta.getRighe()) {
-            var componente = riga.getComponente();
-            var sotto = repository.rilasciata(componente.getId()).orElse(null);
-            var qEff = riga.getQuantitaEffettiva();
-            var figlio = nodo(componente, sotto, qEff, qEff.multiply(totale), livello + 1, calc);
+        for (var attiva : calc.risolutore.risolvi(distinta)) {
+            var componente = attiva.riga().getComponente();
+            var sotto = rilasciata(componente.getId(), calc).orElse(null);
+            var qEff = attiva.quantita();
+            var figlio = nodo(componente, sotto, attiva.riga(), qEff, qEff.multiply(totale), livello + 1,
+                    inizio + componente.getLeadTimeGiorni(), calc);
             figli.add(figlio.nodo());
             costoComponenti = costoComponenti.add(figlio.costoUnitario().multiply(qEff));
         }
@@ -482,7 +784,8 @@ public class DistintaBaseService {
         var costoUnitario = costoComponenti.add(perPezzo(costoFasi, totale));
         var nodo = new Nodo(articolo.getId(), articolo.getCodice(), articolo.getDescrizione(), articolo.getTipo(),
                 articolo.getUnitaMisura(), livello, perPadre, totale, quattro(costoUnitario),
-                euro(costoUnitario.multiply(totale)), euro(costoFasi), minuti(minutiFasi), figli);
+                euro(costoUnitario.multiply(totale)), euro(costoFasi), minuti(minutiFasi), figli, rigaId, fantasma,
+                condizionata, variante, vista, articolo.getLeadTimeGiorni(), inizio);
         return new Risultato(nodo, costoUnitario);
     }
 
@@ -495,16 +798,14 @@ public class DistintaBaseService {
         var giacenze = magazzinoService.mappaGiacenze(depositoId);
         var impegnato = magazzinoService.mappaImpegnato(depositoId);
 
-        // Componenti di primo livello (ciò che la produzione scarica davvero)
+        // Ciò che la produzione preleva davvero: primo livello e, attraverso i fantasmi, i livelli sotto
         Map<Articolo, BigDecimal> diretti = new LinkedHashMap<>();
-        for (var riga : distinta.getRighe()) {
-            if (riga.getComponente().isGestitoAMagazzino()) {
-                diretti.merge(riga.getComponente(), riga.getQuantitaEffettiva().multiply(q), BigDecimal::add);
-            }
+        for (var p : prelievi(distinta, q, Configurazione.PRODUZIONE).righe()) {
+            diretti.merge(p.articolo(), p.quantita(), BigDecimal::add);
         }
         // Materie prime: foglie dell'esplosione completa
         Map<Articolo, BigDecimal> foglie = new LinkedHashMap<>();
-        raccogliFoglie(distinta, q, foglie, 0);
+        raccogliFoglie(distinta, q, foglie, new Risolutore(Configurazione.PRODUZIONE), 0);
 
         var listaDiretti = confronta(diretti, giacenze, impegnato);
         var listaFoglie = confronta(foglie, giacenze, impegnato);
@@ -512,14 +813,15 @@ public class DistintaBaseService {
         return new AnalisiFabbisogni(q, depositoId, producibile, listaDiretti, listaFoglie);
     }
 
-    private void raccogliFoglie(DistintaBase distinta, BigDecimal quantita, Map<Articolo, BigDecimal> foglie, int livello) {
+    private void raccogliFoglie(DistintaBase distinta, BigDecimal quantita, Map<Articolo, BigDecimal> foglie,
+                                Risolutore risolutore, int livello) {
         BusinessException.check(livello <= PROFONDITA_MASSIMA, "Struttura della distinta troppo profonda o circolare");
-        for (var riga : distinta.getRighe()) {
-            var componente = riga.getComponente();
-            var qta = riga.getQuantitaEffettiva().multiply(quantita);
+        for (var attiva : risolutore.risolvi(distinta)) {
+            var componente = attiva.riga().getComponente();
+            var qta = attiva.quantita().multiply(quantita);
             var sotto = repository.rilasciata(componente.getId());
             if (sotto.isPresent()) {
-                raccogliFoglie(sotto.get(), qta, foglie, livello + 1);
+                raccogliFoglie(sotto.get(), qta, foglie, risolutore, livello + 1);
             } else if (componente.isGestitoAMagazzino()) {
                 foglie.merge(componente, qta, BigDecimal::add);
             }
@@ -565,7 +867,9 @@ public class DistintaBaseService {
                     return new Riga(r.getId(), c.getId(), c.getCodice(), c.getDescrizione(), c.getTipo(),
                             r.getUnitaMisura() == null ? c.getUnitaMisura() : r.getUnitaMisura(), r.getPosizione(),
                             r.getQuantita(), r.getScartoPercentuale(), r.getNote(), costi.costo(c), haDistinta,
-                            r.getFattoreConversione().stripTrailingZeros(), r.getQuantitaBase(), c.getUnitaMisura());
+                            r.getFattoreConversione().stripTrailingZeros(), r.getQuantitaBase(), c.getUnitaMisura(),
+                            r.getVista(), r.getVariante(), r.isOpzionale(), r.isPredefinita(), r.getParametro(),
+                            haDistinta && !c.isGestitoAMagazzino());
                 })
                 .toList();
         var fasi = d.getFasi().stream()
@@ -573,11 +877,17 @@ public class DistintaBaseService {
                     var p = f.getProcesso();
                     return new Fase(f.getId(), f.getPosizione(), p.getId(), p.getCodice(), p.getDescrizione(),
                             p.getReparto(), p.isEsterno(), f.getDescrizione(), f.getTempoAttrezzaggio(),
-                            f.getTempoCiclo(), f.getNote());
+                            f.getTempoCiclo(), f.getNote(), f.getAttrezzature());
                 })
                 .toList();
         var lotto = d.getLottoStandard();
-        var c = calcola(d, lotto, costi);
+        Calcolo c;
+        try {
+            c = calcola(d, lotto, costi, Configurazione.PRODUZIONE);
+        } catch (BusinessException e) {
+            // Bozza con una configurazione predefinita non ammessa: il dettaglio resta consultabile
+            c = calcola(d, lotto, costi, Configurazione.completa(VistaDistinta.PRODUZIONE));
+        }
         return new Dettaglio(d.getId(), d.getArticolo().getId(), d.getArticolo().getCodice(),
                 d.getArticolo().getDescrizione(), d.getVersione(), d.getDescrizione(), d.isAttiva(), d.getNote(),
                 lotto, righe, fasi,
@@ -585,7 +895,20 @@ public class DistintaBaseService {
                 quattro(perPezzo(c.costoInterne.add(c.costoEsterne), lotto)),
                 quattro(c.costoUnitario),
                 minuti(perPezzo(c.tempoAttrezzaggio.add(c.tempoCiclo), lotto)),
-                d.getStato(), d.getRilasciataIl(), d.getRilasciataDa());
+                d.getStato(), d.getRilasciataIl(), d.getRilasciataDa(),
+                d.getParametri().stream().map(DistintaBaseService::toParametro).toList(),
+                d.getVincoli().stream().map(DistintaBaseService::toVincolo).toList(),
+                d.isPianificazione(), d.isConfigurabile());
+    }
+
+    static Parametro toParametro(DistintaParametro p) {
+        return new Parametro(p.getId(), p.getCodice(), p.getDescrizione(), p.getUnitaMisura(), p.getMinimo(),
+                p.getMassimo(), p.getPredefinito());
+    }
+
+    static Vincolo toVincolo(DistintaVincolo v) {
+        return new Vincolo(v.getId(), v.getTipo(), v.getSe().getId(), v.getSe().getCodice(), v.getAllora().getId(),
+                v.getAllora().getCodice(), v.getNote());
     }
 
     private static BigDecimal perPezzo(BigDecimal valore, BigDecimal quantita) {

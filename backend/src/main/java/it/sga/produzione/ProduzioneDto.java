@@ -1,5 +1,6 @@
 package it.sga.produzione;
 
+import it.sga.distintabase.DistintaBaseDto.RichiestaConfigurazione;
 import it.sga.magazzino.MagazzinoDto.Movimento;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -21,7 +22,9 @@ public final class ProduzioneDto {
 
     /** Nuova bozza dalla versione rilasciata di una distinta. */
     public record NuovoOrdine(@NotNull Long distintaId, @NotNull @Positive BigDecimal quantita, Long depositoId,
-                              LocalDate data, @Size(max = 500) String note) {
+                              LocalDate data, @Size(max = 500) String note,
+                              /** Scelte per una distinta configurabile (null = predefinite). */
+                              @Valid RichiestaConfigurazione configurazione) {
     }
 
     /** Modifica della bozza: con una quantità diversa le quantità previste si ricalcolano. */
@@ -40,7 +43,9 @@ public final class ProduzioneDto {
     public record Sintesi(Long id, String numero, LocalDate data, Long articoloId, String articoloCodice,
                           String articoloDescrizione, String unitaMisura, Long distintaId, int distintaVersione,
                           BigDecimal quantita, Long depositoId, String depositoCodice, StatoOrdineProduzione stato,
-                          BigDecimal costoStandard, BigDecimal costoUnitario) {
+                          BigDecimal costoStandard, BigDecimal costoUnitario,
+                          /** Scelte di configurazione (null se la distinta non è configurabile). */
+                          String configurazione) {
     }
 
     /** Materiale dell'ordine; {@code giacenza} è quella del deposito dell'ordine (solo in bozza). */
@@ -55,6 +60,8 @@ public final class ProduzioneDto {
                             String note, BigDecimal costoStandard, BigDecimal costoMateriali,
                             BigDecimal costoLavorazioni, BigDecimal costoUnitario, Instant confermatoIl,
                             String confermatoDa, Instant stornatoIl, String stornatoDa, String motivoStorno,
-                            List<Riga> righe, List<Movimento> movimenti) {
+                            List<Riga> righe, List<Movimento> movimenti,
+                            /** Scelte di configurazione (null se la distinta non è configurabile). */
+                            String configurazione) {
     }
 }

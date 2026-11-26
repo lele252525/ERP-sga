@@ -65,6 +65,36 @@ public class DistintaBase extends AuditedEntity {
     @OrderBy("posizione ASC, id ASC")
     private List<DistintaBaseFase> fasi = new ArrayList<>();
 
+    /** Parametri numerici del configuratore (es. lunghezza e larghezza di una finestra). */
+    @OneToMany(mappedBy = "distinta", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("codice ASC")
+    private List<DistintaParametro> parametri = new ArrayList<>();
+
+    /** Vincoli tra le scelte di configurazione (esclusioni e inclusioni automatiche). */
+    @OneToMany(mappedBy = "distinta", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id ASC")
+    private List<DistintaVincolo> vincoli = new ArrayList<>();
+
+    /** Distinta di pianificazione: appartiene a un codice fittizio (famiglia, prodotto medio, modulo). */
+    public boolean isPianificazione() {
+        return articolo.getTipo() == it.sga.anagrafiche.TipoArticolo.FITTIZIO;
+    }
+
+    /** Distinta configurabile: ha varianti, righe facoltative o parametri. */
+    public boolean isConfigurabile() {
+        return !parametri.isEmpty() || righe.stream().anyMatch(DistintaBaseRiga::isCondizionata);
+    }
+
+    public void aggiungiParametro(DistintaParametro parametro) {
+        parametro.setDistinta(this);
+        parametri.add(parametro);
+    }
+
+    public void aggiungiVincolo(DistintaVincolo vincolo) {
+        vincolo.setDistinta(this);
+        vincoli.add(vincolo);
+    }
+
     /** La versione rilasciata è quella in uso (compatibilità con il vecchio flag "attiva"). */
     public boolean isAttiva() {
         return stato == StatoDistinta.RILASCIATA;

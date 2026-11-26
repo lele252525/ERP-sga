@@ -5,6 +5,9 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
@@ -49,6 +52,22 @@ public class Articolo extends AuditedEntity {
     private boolean gestitoAMagazzino = true;
 
     private boolean attivo = true;
+
+    /** Famiglia: codici raggruppati per caratteristiche comuni (es. ciclo produttivo simile). */
+    private String famiglia;
+
+    /** Tempo di approvvigionamento (acquisto) o di produzione, in giorni lavorativi. */
+    @Column(nullable = false)
+    private int leadTimeGiorni;
+
+    /** Lotto di riordino: gli ordini suggeriti si arrotondano al multiplo (0 = nessun arrotondamento). */
+    @Column(nullable = false)
+    private BigDecimal lottoRiordino = BigDecimal.ZERO;
+
+    /** Fornitore abituale. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "fornitore_id")
+    private Soggetto fornitore;
 
     private String note;
 }

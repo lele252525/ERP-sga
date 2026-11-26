@@ -5,6 +5,7 @@ import it.sga.common.BusinessException;
 import it.sga.common.CodiceErrore;
 import it.sga.common.NumeratoreService;
 import it.sga.common.Repositories;
+import it.sga.distintabase.Configurazione;
 import it.sga.distintabase.DistintaBase;
 import it.sga.distintabase.DistintaBaseDto.EsitoProduzione;
 import it.sga.distintabase.DistintaBaseDto.Produzione;
@@ -82,7 +83,8 @@ public class ProduzioneService {
                 .map(o -> new Sintesi(o.getId(), o.getNumeroCompleto(), o.getData(), o.getArticolo().getId(),
                         o.getArticolo().getCodice(), o.getArticolo().getDescrizione(), o.getArticolo().getUnitaMisura(),
                         o.getDistinta().getId(), o.getDistintaVersione(), o.getQuantita(), o.getDeposito().getId(),
-                        o.getDeposito().getCodice(), o.getStato(), o.getCostoStandard(), o.getCostoUnitario()))
+                        o.getDeposito().getCodice(), o.getStato(), o.getCostoStandard(), o.getCostoUnitario(),
+                        o.getConfigurazioneDescrizione()))
                 .toList();
     }
 
@@ -115,7 +117,13 @@ public class ProduzioneService {
         o.setQuantita(req.quantita());
         o.setDeposito(magazzinoService.depositoOPredefinito(req.depositoId()));
         o.setNote(vuotoANull(req.note()));
-        o.setCostoStandard(distintaService.costoStandard(distinta));
+        var cfg = req.configurazione() == null ? Configurazione.PRODUZIONE : req.configurazione().configurazione();
+        var prelievi = distintaService.prelievi(distinta, req.quantita(), cfg);
+        if (distinta.isConfigurabile() || !cfg.isPredefinita()) {
+            o.setConfigurazione(cfg.codifica());
+            o.setConfigurazioneDescrizione(prelievi.configurazione().isBlank() ? null : prelievi.configurazione());
+        }
+        o.setCostoStandard(distintaService.costoStandard(distinta, cfg));
         copiaRighe(o, Map.of());
         o = repository.saveAndFlush(o);
         impegna(o);
@@ -211,7 +219,8 @@ public class ProduzioneService {
                     .ordineProduzione(o.getId()));
             materiali = materiali.add(riga.getQuantitaEffettiva().multiply(scarico.getCostoUnitario()));
         }
-        var lavorazioni = distintaService.costoLavorazioniProprie(o.getDistinta(), o.getQuantita());
+        var lavorazioni = distintaService.costoLavorazioniProprie(o.getDistinta(), o.getQuantita(),
+                Configurazione.decodifica(o.getConfigurazione()));
         var unitario = materiali.add(lavorazioni).divide(o.getQuantita(), 4, RoundingMode.HALF_UP);
         magazzinoService.movimenta(Registrazione.di(o.getArticolo(), deposito, TipoMovimento.CARICO,
                         CausaleMovimento.PRODUZIONE_CARICO, o.getQuantita(), o.getData(), riferimento)
@@ -256,7 +265,8 @@ public class ProduzioneService {
      * operazione, con il riferimento all'ordine di produzione creato.
      */
     public EsitoProduzione produzioneRapida(Long distintaId, Produzione req) {
-        var o = conferma(creaBozza(new NuovoOrdine(distintaId, req.quantita(), req.depositoId(), req.data(), req.note())));
+        var o = conferma(creaBozza(new NuovoOrdine(distintaId, req.quantita(), req.depositoId(), req.data(), req.note(),
+                req.configurazione())));
         int movimenti = (int) o.getRighe().stream().filter(r -> r.getQuantitaEffettiva().signum() > 0).count() + 1;
         return new EsitoProduzione(o.getArticolo().getId(), o.getArticolo().getCodice(), o.getQuantita(),
                 o.getCostoUnitario(), movimenti, o.getId(), o.getNumeroCompleto());
@@ -274,20 +284,21 @@ public class ProduzioneService {
                         + " e non si modifica");
     }
 
-    /** Copia i componenti gestiti a magazzino della distinta, per la quantità dell'ordine. */
-    private static void copiaRighe(OrdineProduzione o, Map<Long, ProduzioneDto.ModificaRiga> effettive) {
+    /**
+     * Copia i materiali da prelevare per la quantità dell'ordine: componenti gestiti a magazzino della
+     * distinta e, attraverso i fantasmi, dei livelli sottostanti, secondo la configurazione dell'ordine.
+     */
+    private void copiaRighe(OrdineProduzione o, Map<Long, ProduzioneDto.ModificaRiga> effettive) {
         DistintaBase distinta = o.getDistinta();
-        for (var r : distinta.getRighe()) {
-            if (!r.getComponente().isGestitoAMagazzino()) {
-                continue;
-            }
+        var cfg = Configurazione.decodifica(o.getConfigurazione());
+        for (var p : distintaService.prelievi(distinta, o.getQuantita(), cfg).righe()) {
             var riga = new OrdineProduzioneRiga();
-            riga.setPosizione(r.getPosizione());
-            riga.setDistintaRigaId(r.getId());
-            riga.setArticolo(r.getComponente());
-            var prevista = r.getQuantitaEffettiva().multiply(o.getQuantita()).setScale(4, RoundingMode.HALF_UP);
+            riga.setPosizione(p.posizione());
+            riga.setDistintaRigaId(p.rigaId());
+            riga.setArticolo(p.articolo());
+            var prevista = p.quantita();
             riga.setQuantitaPrevista(prevista);
-            var m = effettive.get(r.getId());
+            var m = effettive.get(p.rigaId());
             riga.setQuantitaEffettiva(m == null ? prevista : m.quantitaEffettiva().setScale(4, RoundingMode.HALF_UP));
             riga.setNote(m == null ? null : vuotoANull(m.note()));
             o.aggiungiRiga(riga);
@@ -318,7 +329,8 @@ public class ProduzioneService {
                 o.getDeposito().getId(), o.getDeposito().getCodice(), o.getStato(), o.getNote(), o.getCostoStandard(),
                 o.getCostoMateriali(), o.getCostoLavorazioni(), o.getCostoUnitario(), o.getConfermatoIl(),
                 o.getConfermatoDa(), o.getStornatoIl(), o.getStornatoDa(), o.getMotivoStorno(), righe,
-                bozza ? List.of() : magazzinoService.movimentiOrdineProduzione(o.getId()));
+                bozza ? List.of() : magazzinoService.movimentiOrdineProduzione(o.getId()),
+                o.getConfigurazioneDescrizione());
     }
 
     private static String vuotoANull(String s) {
