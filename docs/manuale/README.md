@@ -14,7 +14,7 @@ Ogni capitolo è dedicato a un modulo e si può leggere da solo.
 | [2. Articoli](02-articoli.md) | Anagrafica degli articoli, unità di misura e conversioni | **Anagrafiche › Articoli**, **Anagrafiche › Unità di misura** |
 | [3. Clienti e fornitori](03-clienti-e-fornitori.md) | Anagrafica di clienti e fornitori | **Anagrafiche › Clienti e fornitori** |
 | [4. Processi](04-processi.md) | Lavorazioni interne ed esterne | **Produzione › Processi** |
-| [5. Distinta base e produzione](05-distinta-base-e-produzione.md) | Distinte e loro versioni, cicli, costi, tempi, ordini di produzione | **Produzione › Distinta base**, **Produzione › Ordini di produzione** |
+| [5. Distinta base e produzione](05-distinta-base-e-produzione.md) | Distinte e loro versioni, cicli, costi, tempi, distinte configurabili e configuratore, ordini di produzione, piano fabbisogni | **Produzione › Distinta base**, **Produzione › Ordini di produzione**, **Produzione › Piano fabbisogni** |
 | [6. Controllo magazzino](06-magazzino.md) | Depositi, movimenti e storni, giacenze al costo medio, impegni, inventario | **Magazzino › Controllo magazzino** |
 | [7. Offerte e ordini clienti](07-offerte-e-ordini-clienti.md) | Preventivi, ordini, consegne da fare | **Vendite › Offerte**, **Vendite › Ordini clienti** |
 | [8. DDT](08-ddt.md) | Documenti di trasporto | **Vendite › DDT** |

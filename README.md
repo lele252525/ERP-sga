@@ -130,6 +130,23 @@ su tutti i livelli, esplosione con **costo standard**, analisi **fabbisogni** vs
 **dove usato**. Il costo dei materiali segue la **politica di costo** dell'azienda (`tenant.politica_costo`:
 `ANAGRAFICA`, `ULTIMO_ACQUISTO`, `MEDIO_PONDERATO`; se manca il dato vale il prezzo d'acquisto).
 
+Allineata alla dispensa *La distinta base* (V13, dettaglio in
+[docs/progettazione/05-allineamento-dispensa-distinta.md](docs/progettazione/05-allineamento-dispensa-distinta.md)):
+- **distinta combinata**: ogni riga vale per la vista `TECNICA`, `PRODUZIONE` o `TUTTE`;
+  `GET /{id}/esplosione?vista=TECNICA`;
+- **distinta per opzioni**: gruppi di varianti, accessori facoltativi, parametri numerici con
+  intervallo, vincoli `ESCLUDE`/`RICHIEDE`; `GET /{id}/opzioni` (questionario), `GET /{id}/configura`
+  (calcolo), `?completa=true` sull'esplosione; l'ordine di produzione accetta la `configurazione`;
+- **fantasmi**: semilavorati non gestiti a magazzino con distinta, attraversati da produzione,
+  fabbisogni e costi;
+- **codici fittizi** (`tipo = FITTIZIO`): distinte di pianificazione per famiglia, super bill e
+  modulari con coefficienti d'uso;
+- analisi di struttura: `GET /{id}/riepilogo` (esplosione per codice, profondità, a pettine o complessa,
+  profilo di numerosità, lead time cumulativo), `/livelli` (low-level code), `/implosione/{articoloId}`,
+  `/eliminazione/{articoloId}` (componenti esclusivi), `/duplicati`, `/piano-fabbisogni` (lordo e netto di
+  più prodotti, arrotondato al lotto di riordino);
+- articolo: `famiglia`, `leadTimeGiorni`, `lottoRiordino`, `fornitoreId`; fasi con `attrezzature`.
+
 ### Ordini di produzione
 `/api/produzione`: **bozza** dalla versione rilasciata della distinta (copia dei componenti, numerazione
 annuale, componenti **impegnati** nel deposito, quantità effettive modificabili), **conferma** atomica

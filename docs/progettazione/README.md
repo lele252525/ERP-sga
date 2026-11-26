@@ -12,6 +12,7 @@ Pianificazione, Costi. È **da validare**: in questa fase non si modificano codi
 | [02-gap-analysis.md](02-gap-analysis.md) | Confronto requisito per requisito con il Master Plan: stato, disponibile, mancante, da estendere, incompatibilità, file e tabelle, dipendenze, priorità, soluzione | 1.0 |
 | [progetto-tecnico-erp.md](progetto-tecnico-erp.md) | Architettura TO-BE: moduli, modello dati ed ER, servizi condivisi, contratti, regole e algoritmi, simulazione, permessi e licenze, storico, flussi, interfacce, struttura, test, MRP, roadmap, rischi e decisioni | 0.3 |
 | [04-domande-aperte.md](04-domande-aperte.md) | Domande a cui codice e Master Plan non rispondono, con chi deve rispondere e cosa cambia | 1.0 |
+| [05-allineamento-dispensa-distinta.md](05-allineamento-dispensa-distinta.md) | Confronto con la dispensa *La distinta base*: come è realizzato ogni argomento, scelte fatte, cosa resta fuori | 1.0 |
 
 ## Dove trovare ciascun elaborato richiesto
 
@@ -63,6 +64,12 @@ anticipate, prima dell'approvazione formale, le parti di M1–M3 che correggono 
 Prove: 78 test unitari, 58 prove dal vivo sulle nuove funzioni e le prove precedenti (vendite 68,
 stampe 35, correzioni 10) tutte superate. Il frontend è stato allineato lo stesso giorno (pagine Ordini di produzione e
 Unità di misura, politica di costo e moduli attivi nelle Impostazioni, storno in Magazzino).
+
+**26/11/2026 — Distinta base allineata alla dispensa (migrazione V13).** Distinta combinata, per
+opzioni (configuratore, vincoli, parametri), fantasmi, codici fittizi e distinte di pianificazione,
+low-level code, implosione multilivello, piano dei fabbisogni lordo e netto: vedi
+[05-allineamento-dispensa-distinta.md](05-allineamento-dispensa-distinta.md). Prove: 91 test unitari,
+36 prove dal vivo nuove e tutte le precedenti superate. Q11 (varianti configurabili) è stata anticipata.
 
 ## Prossimi passi
 

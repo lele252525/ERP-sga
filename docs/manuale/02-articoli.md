@@ -17,7 +17,15 @@ distinte base, magazzino, offerte, ordini, DDT e fatture, quindi vanno tenuti in
   - **Prodotto finito**: si produce e si vende.
   - **Merce**: si compra e si rivende così com'è.
   - **Servizio**: una prestazione (trasporto, manodopera, consulenza). Non ha giacenza.
-- Solo i **prodotti finiti** e i **semilavorati** possono avere una distinta base.
+  - **Fittizio**: un codice che non esiste fisicamente e serve a pianificare: una famiglia di
+    prodotti, un prodotto medio, un modulo di opzioni. Non è mai gestito a magazzino.
+- Solo i **prodotti finiti**, i **semilavorati** e i codici **fittizi** possono avere una distinta base.
+- **Famiglia**: raggruppa codici con caratteristiche comuni (per esempio un ciclo produttivo simile).
+- **Lead time (giorni)**: quanto serve per comprare o produrre l'articolo. Il programma lo usa per il
+  profilo temporale della distinta.
+- **Lotto di riordino**: gli ordini suggeriti dal piano dei fabbisogni si arrotondano a multipli di
+  questa quantità (0 = nessun arrotondamento).
+- **Fornitore abituale**: il fornitore da cui si compra di solito; compare nel piano dei fabbisogni.
 - **Gestito a magazzino**: se è spuntato, il programma tiene conto di carichi, scarichi e giacenza
   dell'articolo. I servizi non sono mai gestiti a magazzino.
 - **Natura IVA**: è il motivo per cui su un articolo non si applica l'IVA (aliquota 0%). Va scelta
@@ -37,7 +45,8 @@ distinte base, magazzino, offerte, ordini, DDT e fatture, quindi vanno tenuti in
 
 L'elenco mostra **Codice**, **Descrizione**, **Tipo**, **UM**, **Costo**, **Prezzo vendita**, **IVA**
 e **Scorta min.**. Gli articoli non più attivi hanno accanto alla descrizione l'etichetta
-**disattivo**.
+**disattivo**. Se l'articolo ha una famiglia, la leggi sotto la descrizione (per esempio *famiglia
+VERNICI*).
 
 ### Come creare un articolo
 
@@ -57,10 +66,21 @@ e **Scorta min.**. Gli articoli non più attivi hanno accanto alla descrizione l
    resta bloccato.
 9. Lascia spuntato **Gestito a magazzino** se vuoi seguirne la giacenza, e indica la **Scorta
    minima**.
-10. Lascia spuntato **Attivo**.
-11. Se serve, scrivi delle **Note**.
-12. Se serve, aggiungi le **Conversioni dell'articolo** (vedi sotto).
-13. Premi **Salva**.
+10. Se servono, compila i campi per la pianificazione:
+    - **Famiglia**: scrivi il nome o scegline uno già usato dall'elenco che si apre (il programma lo
+      salva in maiuscolo);
+    - **Lead time (giorni)**: i giorni che servono per comprare o produrre l'articolo;
+    - **Lotto di riordino**: la quantità a cui si arrotondano gli ordini suggeriti (vuoto = nessun
+      arrotondamento);
+    - **Fornitore abituale**: scegli il fornitore dall'elenco (ci sono i fornitori e i
+      clienti-fornitori).
+
+    Per un articolo **Fittizio** **Lotto di riordino** e **Fornitore abituale** sono bloccati e sotto
+    leggi a cosa serve un codice fittizio.
+11. Lascia spuntato **Attivo**.
+12. Se serve, scrivi delle **Note**.
+13. Se serve, aggiungi le **Conversioni dell'articolo** (vedi sotto).
+14. Premi **Salva**.
 
 ### Come indicare le conversioni proprie di un articolo
 
@@ -68,7 +88,7 @@ Servono quando nelle distinte vuoi scrivere la quantità di un componente in un'
 conversioni generali non coprono, per esempio le confezioni di viti: 1 CF = 100 PZ.
 
 1. Apri l'articolo. In fondo alla finestra trovi **Conversioni dell'articolo** (non c'è per i
-   servizi).
+   servizi e i codici fittizi).
 2. Premi **+ Aggiungi conversione**.
 3. Ogni riga si legge *1 [unità] vale [quantità] [unità base]*: scegli l'**Unità** (per esempio
    **CF**), scrivi in **Vale (PZ)** la quantità nell'unità base (per esempio 100) e, se vuoi, una
@@ -118,11 +138,22 @@ Se il tuo ruolo è di sola consultazione, i campi sono bloccati e trovi solo il 
 
 ### Come vedere in quali distinte è usato un articolo
 
-1. Nell'elenco, sulla riga dell'articolo, premi **dove usato**.
-2. Si apre la finestra **Dove è usato** con l'elenco degli articoli padre: **Articolo padre**,
-   **Versione** (con l'etichetta **attiva** se è la versione in uso) e **Quantità**.
-3. Se l'articolo non compare in nessuna distinta leggi *"L'articolo non è componente di nessuna
-   distinta base"*.
+1. Nell'elenco, sulla riga dell'articolo, premi **dove usato**. Si apre la finestra **Dove è usato**
+   con tre schede.
+2. **Primo livello**: le distinte (tutte le versioni) in cui l'articolo è un componente diretto, con
+   **Articolo padre**, **Versione** con lo stato (**bozza**, **attiva**, **obsoleta**) e **Quantità per
+   1 unità**. Il codice del padre è un collegamento che apre la distinta. Se l'articolo non compare in
+   nessuna distinta leggi *"L'articolo non è componente di nessuna distinta base"*.
+3. **Tutti i livelli (implosione)**: i semilavorati e i prodotti delle distinte attive che contengono
+   l'articolo a qualunque livello, con **Livello** e **Quantità per 1 unità** (sommando tutti i
+   percorsi, scarto compreso). L'etichetta **diretto** indica un componente diretto, la scritta
+   *tramite semilavorati* che ci arriva attraverso altri codici, l'etichetta **con opzione** che è
+   contenuto solo con una certa variante o accessorio. Esempio: nei dati dimostrativi MP-VITE è
+   contenuta in PF-TAVOLO per 16,8 PZ (16 viti più lo scarto del 5%).
+4. **Prima di eliminare**: dice se l'articolo è ancora componente di qualche distinta (in quel caso
+   va prima tolto da lì) e mostra i **Componenti usati solo da** lui, con **Livello**, **Quantità per
+   1 unità** e **Giacenza**, in rosso se diversa da zero. Sono i codici da eliminare o disattivare
+   insieme a lui per non lasciare rimanenze inutili a magazzino.
 
 È utile prima di cambiare il costo di un componente o di smettere di usarlo.
 
@@ -142,7 +173,9 @@ ordini, DDT e fatture. Per riusarlo rimetti la spunta su **Attivo**.
 2. Premi **Elimina** e conferma.
 
 L'eliminazione riesce solo se l'articolo non è mai stato usato. Se compare in una distinta, in un
-movimento di magazzino o in un documento, il programma lo impedisce: in quel caso disattivalo.
+movimento di magazzino o in un documento, il programma lo impedisce: in quel caso disattivalo. Prima
+di eliminare o disattivare un prodotto guarda la scheda **Prima di eliminare** del **dove usato**:
+elenca i componenti che servono solo a lui.
 
 ## Regole e controlli del programma
 
@@ -151,12 +184,16 @@ movimento di magazzino o in un documento, il programma lo impedisce: in quel cas
 | Il codice deve essere unico. | *Esiste già un articolo con codice ...* |
 | Con aliquota IVA 0% serve la natura. | *Per gli articoli con aliquota IVA 0% è obbligatoria la natura (N1..N7)* |
 | Un servizio non ha giacenza. | *I servizi non possono essere gestiti a magazzino* |
+| Un articolo con giacenza diversa da zero resta gestito a magazzino (anche se diventa fittizio). | *... non può diventare non gestito a magazzino: ha una giacenza diversa da zero* |
+| Il fornitore abituale deve essere un fornitore. | *... è un cliente, non un fornitore* |
 | Non si elimina un articolo già usato. | *Il dato è usato da altri documenti o movimenti (es. fatture, DDT, distinte, movimenti di magazzino): non si può eliminare. Se non serve più, disattivalo.* |
 
 Altri comportamenti da conoscere:
 
-- Quando scegli il tipo **Servizio**, la spunta **Gestito a magazzino** si toglie da sola e non si
-  può rimettere.
+- Quando scegli il tipo **Servizio** o **Fittizio**, la spunta **Gestito a magazzino** si toglie da
+  sola e non si può rimettere.
+- Un articolo non gestito a magazzino ma con una distinta attiva è un **fantasma**: in produzione si
+  prelevano i suoi componenti (vedi il capitolo 5).
 - Se togli **Gestito a magazzino**, il campo **Scorta minima** si blocca e nell'elenco la colonna
   **Scorta min.** mostra un trattino.
 - Se porti l'aliquota sopra zero, la natura IVA scelta in precedenza viene cancellata.
@@ -210,4 +247,4 @@ serve, oppure disattivalo: resta nello storico ma non dà più fastidio.
 - [7. Offerte e ordini clienti](07-offerte-e-ordini-clienti.md) e [9. Fatturazione elettronica](09-fatturazione-elettronica.md): uso degli articoli sulle righe dei documenti.
 
 ---
-*Ultimo aggiornamento: 25 novembre 2026*
+*Ultimo aggiornamento: 26 novembre 2026*

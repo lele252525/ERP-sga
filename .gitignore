@@ -18,3 +18,9 @@ frontend/*.local
 *.iml
 .DS_Store
 Thumbs.db
+
+# Documenti di riferimento esterni (non versionati)
+docs/01_la-distinta-base.pdf
+
+# Uscite delle prove dal vivo
+tests/api/pdf/

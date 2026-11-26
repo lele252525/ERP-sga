@@ -22,6 +22,11 @@ Per ogni attività: **B** = backend, **DB** = database, **F** = frontend.
 > con lock e costo medio ponderato, impegni per deposito, distinta con stati bozza/rilasciata/obsoleta, ordini
 > di produzione bozza/conferma/storno, unità di misura e conversioni, politica di costo, licenze per modulo.
 > Frontend allineato lo stesso giorno: pagine Ordini di produzione e Unità di misura, politica di costo e moduli attivi nelle Impostazioni.
+>
+> **26/11/2026 — Distinta base allineata alla dispensa** (migrazione V13): distinta combinata tecnica/produzione,
+> distinta per opzioni con configuratore, vincoli e parametri, fantasmi, codici fittizi e distinte di
+> pianificazione, low-level code, esplosione riepilogativa, implosione multilivello, analisi di eliminazione,
+> distinte uguali, piano dei fabbisogni lordo e netto, lead time. Schermate fatte lo stesso giorno (pagina Piano fabbisogni).
 
 ---
 
