@@ -1,21 +1,40 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
-import type { AnalisiCosti, AnalisiFabbisogni, AnalisiTempi, Articolo, ConversioneUnita, ConversioniArticolo, Lavorazione, Deposito, Distinta, DistintaFase, DistintaRiga, DistintaSintesi, EsitoProduzione, Esplosione, Fabbisogno, NodoEsplosione, PoliticaCosto, Processo, StatoDistinta, Tenant } from '../api/types'
+import type { AnalisiCosti, AnalisiFabbisogni, AnalisiTempi, Articolo, Configurato, ConversioneUnita, ConversioniArticolo, Lavorazione, Deposito, Distinta, DistintaFase, DistintaRiga, DistintaSintesi, EsitoProduzione, Esplosione, Fabbisogno, NodoEsplosione, OpzioniConfigurazione, OrdineProduzione, ParametroDistinta, PoliticaCosto, Processo, Riepilogo, StatoDistinta, Tenant, VincoloDistinta, VistaDistinta } from '../api/types'
 import { Alert, Badge, Empty, Field, Loading, Modal, PageHeader, Tabs, Icona, CampoNumero } from '../components/ui'
 import { dataOra, durata, euro, num, oggi } from '../utils/format'
 import { unitaAmmesse } from '../utils/unita'
-import { StatoDistintaBadge } from './DistinteBase'
+import { AzioneBadge, StatoDistintaBadge, TipoDistintaBadge } from './DistinteBase'
 import { messaggioErrore, useApi, useDebounce, useInvio } from '../utils/useApi'
 import { TipoArticoloBadge } from './Articoli'
 import { usePuoScrivere, useTenant } from '../context/TenantContext'
+import { Questionario } from './Configuratore'
+import { parametriQuery, richiesta, SCELTE_VUOTE, type Scelte } from '../utils/configurazione'
 
-type Tab = 'struttura' | 'esplosione' | 'costi' | 'tempi' | 'fabbisogni'
+type Tab = 'struttura' | 'esplosione' | 'riepilogo' | 'configuratore' | 'costi' | 'tempi' | 'fabbisogni'
 
 // Una distinta nuova nasce sempre in bozza: si mette in uso con "Attiva questa versione"
 const vuota = (): Distinta => ({ articoloId: null, descrizione: '', note: '', lottoStandard: null, righe: [], fasi: [] })
 const rigaVuota = (): DistintaRiga => ({ componenteId: null, unitaMisura: null, quantita: 0, scartoPercentuale: 0, note: '' })
-const faseVuota = (): DistintaFase => ({ processoId: null, descrizione: '', tempoAttrezzaggio: 0, tempoCiclo: 0, note: '' })
+const faseVuota = (): DistintaFase => ({ processoId: null, descrizione: '', tempoAttrezzaggio: 0, tempoCiclo: 0, note: '', attrezzature: '' })
+const parametroVuoto = (): ParametroDistinta => ({ codice: '', descrizione: '', unitaMisura: '', minimo: null, massimo: null, predefinito: null })
+const vincoloVuoto = (): VincoloDistinta => ({ tipo: 'ESCLUDE', seComponenteId: null, alloraComponenteId: null, note: '' })
+
+const VISTE: [VistaDistinta, string][] = [
+  ['TUTTE', 'Entrambe'],
+  ['TECNICA', 'Tecnica'],
+  ['PRODUZIONE', 'Produzione'],
+]
+
+/** La distinta usa le funzioni avanzate: distinta combinata (viste), varianti, accessori, parametri o vincoli. */
+const usaAvanzate = (d: Distinta) =>
+  (d.parametri?.length ?? 0) > 0 ||
+  (d.vincoli?.length ?? 0) > 0 ||
+  d.righe.some((r) => (r.vista && r.vista !== 'TUTTE') || r.variante || r.opzionale || r.parametro)
+
+/** Riga che dipende da una scelta del configuratore: alternativa di un gruppo o accessorio facoltativo. */
+const condizionata = (r: DistintaRiga) => !!r.variante || !!r.opzionale
 
 /**
  * Corpo da inviare: la posizione delle fasi segue l'ordine della lista (il backend la riassegna comunque).
@@ -151,6 +170,8 @@ export default function DistintaDettaglio() {
           tabs={[
             ['struttura', 'Struttura e ciclo'],
             ['esplosione', 'Esplosione'],
+            ['riepilogo', 'Riepilogo e lead time'],
+            ...(distinta.configurabile ? [['configuratore', 'Configuratore'] as [Tab, string]] : []),
             ['costi', 'Costi'],
             ['tempi', 'Tempi'],
             ['fabbisogni', 'Fabbisogni e produzione'],
@@ -171,10 +192,16 @@ export default function DistintaDettaglio() {
           stato={nuova ? null : stato}
         />
       )}
-      {tab === 'esplosione' && distinta.id && <EsplosioneView id={distinta.id} />}
+      {tab === 'esplosione' && distinta.id && <EsplosioneView id={distinta.id} configurabile={!!distinta.configurabile} />}
+      {tab === 'riepilogo' && distinta.id && <RiepilogoView id={distinta.id} />}
+      {tab === 'configuratore' && distinta.id && distinta.configurabile && (
+        <ConfiguratoreView id={distinta.id} codice={distinta.articoloCodice ?? ''} attiva={stato === 'RILASCIATA'} />
+      )}
       {tab === 'costi' && distinta.id && <CostiView id={distinta.id} lotto={distinta.lottoStandard ?? 1} />}
       {tab === 'tempi' && distinta.id && <TempiView id={distinta.id} lotto={distinta.lottoStandard ?? 1} />}
-      {tab === 'fabbisogni' && distinta.id && <FabbisogniView id={distinta.id} attiva={stato === 'RILASCIATA'} />}
+      {tab === 'fabbisogni' && distinta.id && (
+        <FabbisogniView id={distinta.id} attiva={stato === 'RILASCIATA'} configurabile={!!distinta.configurabile} pianificazione={!!distinta.pianificazione} />
+      )}
     </>
   )
 }
@@ -226,9 +253,29 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
   const puoModificareCosti = usePuoScrivere('ARTICOLI') && !solaLettura && politica === 'ANAGRAFICA'
   const generali = useApi(() => api.get<ConversioneUnita[]>('/unita-misura/conversioni')).data ?? []
   const proprie = useConversioniComponenti(solaLettura ? [] : distinta.righe.map((r) => r.componenteId))
-  const producibili = articoli.filter((a) => a.tipo === 'PRODOTTO_FINITO' || a.tipo === 'SEMILAVORATO')
+  // Hanno una distinta i prodotti, i semilavorati e i codici fittizi (distinta di pianificazione)
+  const producibili = articoli.filter((a) => a.tipo === 'PRODOTTO_FINITO' || a.tipo === 'SEMILAVORATO' || a.tipo === 'FITTIZIO')
   const componenti = articoli.filter((a) => a.tipo !== 'SERVIZIO' && a.id !== distinta.articoloId)
   const prodotto = articoli.find((a) => a.id === distinta.articoloId)
+  // Un codice fittizio non si lavora: la sua distinta non ha ciclo
+  const pianificazione = prodotto ? prodotto.tipo === 'FITTIZIO' : !!distinta.pianificazione
+  const [avanzateScelte, setAvanzate] = useState(false)
+  // Le colonne avanzate restano visibili finché la distinta le usa
+  const avanzateInUso = usaAvanzate(distinta)
+  const avanzate = avanzateScelte || avanzateInUso
+  const parametri = distinta.parametri ?? []
+  const vincoli = distinta.vincoli ?? []
+  const setParametri = (p: ParametroDistinta[]) => setDistinta({ ...distinta, parametri: p })
+  const setVincoli = (v: VincoloDistinta[]) => setDistinta({ ...distinta, vincoli: v })
+  const gruppi = [...new Set(distinta.righe.map((r) => r.variante).filter((v): v is string => !!v))]
+  /** Assegna la predefinita: in un gruppo di varianti ce n'è al massimo una */
+  const setPredefinita = (i: number, valore: boolean) => {
+    const gruppo = distinta.righe[i].variante
+    setDistinta({
+      ...distinta,
+      righe: distinta.righe.map((r, j) => (j === i ? { ...r, predefinita: valore } : valore && gruppo && r.variante === gruppo ? { ...r, predefinita: false } : r)),
+    })
+  }
   // Distinte attive per articolo: un componente che ne ha una è un semilavorato con costo calcolato
   const distinte = useApi(() => api.get<DistintaSintesi[]>('/distinte-base'))
   const distintaAttivaDi = (articoloId: number | null) => distinte.data?.find((d) => d.articoloId === articoloId && d.attiva)
@@ -289,7 +336,7 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
             />
           </Field>
           <div style={{ paddingBottom: 8 }}>
-            <StatoDistintaBadge stato={stato ?? 'BOZZA'} />
+            <StatoDistintaBadge stato={stato ?? 'BOZZA'} /> <TipoDistintaBadge d={distinta} />
           </div>
         </div>
       </div>
@@ -315,17 +362,38 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
       )}
 
       <div className="card-header" style={{ marginTop: 20 }}>
-        <h2>Componenti (per 1 unità)</h2>
-        {!solaLettura && <button onClick={() => setDistinta({ ...distinta, righe: [...distinta.righe, rigaVuota()] })}>+ Aggiungi componente</button>}
+        <h2>{pianificazione ? 'Componenti e coefficienti del mix (per 1 unità)' : 'Componenti (per 1 unità)'}</h2>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <label className="check" title={avanzateInUso ? 'La distinta usa già queste funzioni: le colonne restano visibili' : undefined}>
+            <input type="checkbox" checked={avanzate} disabled={avanzateInUso} onChange={(e) => setAvanzate(e.target.checked)} />
+            Viste, varianti e parametri
+          </label>
+          {!solaLettura && <button onClick={() => setDistinta({ ...distinta, righe: [...distinta.righe, rigaVuota()] })}>+ Aggiungi componente</button>}
+        </div>
       </div>
+      {gruppi.length > 0 && (
+        <datalist id="gruppi-varianti">
+          {gruppi.map((g) => <option key={g} value={g} />)}
+        </datalist>
+      )}
       <div className="table-wrap">
-        <table>
+        {/* Con le colonne avanzate la tabella scorre in orizzontale invece di stringere i campi */}
+        <table style={avanzate ? { minWidth: 1500 } : undefined}>
           <thead>
             <tr>
-              <th style={{ width: '36%' }}>Componente</th>
+              <th style={{ width: avanzate ? 300 : '36%' }}>Componente</th>
               <th className="num">Quantità</th>
               <th style={{ width: 90 }} title="Vuota = unità base del componente. Un'altra unità si converte con le conversioni generali o dell'articolo">Unità</th>
               <th className="num">Scarto %</th>
+              {avanzate && (
+                <>
+                  <th style={{ width: 130 }} title="Distinta combinata: la riga vale per la distinta tecnica (progettazione), per quella di produzione o per entrambe">Vista</th>
+                  <th style={{ width: 140 }} title="Gruppo di alternative (es. COLORE): nel configuratore se ne sceglie una sola">Variante</th>
+                  <th className="center" title="Accessorio facoltativo: nel configuratore si accetta o si rifiuta">Accessorio</th>
+                  <th className="center" title="Alternativa proposta del gruppo, o accessorio incluso se nessuno sceglie">Predefinita</th>
+                  <th style={{ width: 100 }} title="Parametro che moltiplica la quantità (es. L = lunghezza)">Parametro</th>
+                </>
+              )}
               <th>Note</th>
               <th className="num" title="Per unità base del componente. Materiali: secondo la politica di costo dell'azienda. Semilavorati: calcolato dalla loro distinta.">Costo unitario</th>
               {!solaLettura && <th></th>}
@@ -341,10 +409,13 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
               const unitaRiga = r.unitaMisura && r.unitaMisura !== base ? r.unitaMisura : ''
               const ammesse = base ? unitaAmmesse(base, generali, r.componenteId != null ? proprie[r.componenteId] : []) : []
               const fattore = unitaRiga ? (ammesse.find((u) => u.unita === unitaRiga)?.fattore ?? r.fattoreConversione) : 1
+              // Fantasma: non va a magazzino e ha una distinta attiva (in produzione si prelevano i suoi componenti)
+              const tipoComponente = articolo?.tipo ?? r.componenteTipo
+              const fantasma = articolo && distinte.data ? !articolo.gestitoAMagazzino && !!sotto : !!r.fantasma
               return (
               <tr key={i}>
                 <td>
-                  <select value={r.componenteId ?? ''} aria-label="Componente" onChange={(e) => setRiga(i, { componenteId: e.target.value ? Number(e.target.value) : null, unitaMisura: null })}>
+                  <select value={r.componenteId ?? ''} aria-label="Componente" onChange={(e) => setRiga(i, { componenteId: e.target.value ? Number(e.target.value) : null, unitaMisura: null, fantasma: undefined })}>
                     <option value="">Seleziona…</option>
                     {componenti.map((a) => (
                       <option key={a.id} value={a.id}>{a.codice} — {a.descrizione} ({a.unitaMisura})</option>
@@ -353,6 +424,11 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
                       <option value={r.componenteId}>{r.componenteCodice} — {r.componenteDescrizione}</option>
                     )}
                   </select>
+                  {tipoComponente === 'FITTIZIO' ? (
+                    <span title="Codice di pianificazione: si esplode nei suoi componenti con i coefficienti d'uso"><Badge>fittizio</Badge></span>
+                  ) : fantasma && (
+                    <span title="Non è gestito a magazzino e ha una distinta attiva: in produzione si prelevano i suoi componenti e si aggiungono le sue lavorazioni"><Badge color="magenta">fantasma</Badge></span>
+                  )}
                 </td>
                 <td>
                   <CampoNumero step="0.0001" min="0" value={r.quantita} aria-label="Quantità" onChange={(v) => setRiga(i, { quantita: v })} />
@@ -368,6 +444,39 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
                   </select>
                 </td>
                 <td><CampoNumero step="0.01" min="0" max="99.99" value={r.scartoPercentuale} onChange={(v) => setRiga(i, { scartoPercentuale: v })} /></td>
+                {avanzate && (
+                  <>
+                    <td>
+                      <select value={r.vista ?? 'TUTTE'} aria-label="Vista della riga" onChange={(e) => setRiga(i, { vista: e.target.value as VistaDistinta })}>
+                        {VISTE.map(([v, testo]) => <option key={v} value={v}>{testo}</option>)}
+                      </select>
+                    </td>
+                    <td>
+                      <input value={r.variante ?? ''} maxLength={50} list="gruppi-varianti" aria-label="Gruppo di varianti" placeholder="—"
+                        onChange={(e) => {
+                          const variante = e.target.value.toUpperCase()
+                          // Una riga è un'alternativa di un gruppo o un accessorio, non entrambe
+                          setRiga(i, { variante: variante || null, opzionale: variante ? false : r.opzionale, predefinita: variante || r.opzionale ? r.predefinita : false })
+                        }} />
+                    </td>
+                    <td className="center">
+                      <input type="checkbox" checked={!!r.opzionale} disabled={!!r.variante} aria-label="Accessorio facoltativo"
+                        onChange={(e) => setRiga(i, { opzionale: e.target.checked, predefinita: e.target.checked ? r.predefinita : false })} />
+                    </td>
+                    <td className="center">
+                      <input type="checkbox" checked={!!r.predefinita} disabled={!condizionata(r)} aria-label="Predefinita"
+                        title={r.variante ? `Alternativa proposta per ${r.variante}` : r.opzionale ? 'Accessorio incluso se nessuno sceglie' : 'Solo per alternative e accessori'}
+                        onChange={(e) => setPredefinita(i, e.target.checked)} />
+                    </td>
+                    <td>
+                      <select value={r.parametro ?? ''} aria-label="Parametro della riga" onChange={(e) => setRiga(i, { parametro: e.target.value || null })}>
+                        <option value="">—</option>
+                        {parametri.filter((p) => p.codice).map((p) => <option key={p.codice} value={p.codice.toUpperCase()}>{p.codice.toUpperCase()}</option>)}
+                        {r.parametro && !parametri.some((p) => p.codice.toUpperCase() === r.parametro) && <option value={r.parametro}>{r.parametro}</option>}
+                      </select>
+                    </td>
+                  </>
+                )}
                 <td><input value={r.note ?? ''} onChange={(e) => setRiga(i, { note: e.target.value })} /></td>
                 <td className="num">
                   {r.componenteId == null ? null : sotto ? (
@@ -409,7 +518,22 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
           Il costo dei materiali è {politica ? POLITICHE[politica] : "quello indicato dalla politica di costo dell'azienda"}
           {puoModificareCosti ? ': fai clic sul costo per modificarlo' : ''} (politica di costo in Impostazioni azienda). Il costo dei semilavorati
           è calcolato dalla loro distinta. Il prezzo di vendita si imposta nell'anagrafica <Link to="/articoli">Articoli</Link>.
+          {pianificazione && ' Distinta di pianificazione: le quantità sono i coefficienti del mix (0,45 = 45% della famiglia).'}
         </p>
+      )}
+      {avanzate && (
+        <p className="muted" style={{ fontSize: '0.8rem' }}>
+          Vista: produzione, costi, fabbisogni e impegni usano la distinta di produzione (righe «Entrambe» e «Produzione»).
+          Lo stesso componente può ripetersi se le viste non si sovrappongono o se la riga è un'alternativa o un accessorio.
+          Nel configuratore si sceglie un'alternativa per ogni variante e si accettano o rifiutano gli accessori; senza scelte valgono le predefinite.
+        </p>
+      )}
+
+      {avanzate && (
+        <ParametriView parametri={parametri} onChange={setParametri} solaLettura={solaLettura} />
+      )}
+      {avanzate && (
+        <VincoliView vincoli={vincoli} righe={distinta.righe} articoli={articoli} onChange={setVincoli} solaLettura={solaLettura} />
       )}
       {costoDa && (
         <CostoAcquistoModal
@@ -424,10 +548,12 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
 
       <div className="card-header" style={{ marginTop: 24 }}>
         <h2>Ciclo di lavorazione</h2>
-        {!solaLettura && <button onClick={() => setFasi([...fasi, faseVuota()])}>+ Aggiungi fase</button>}
+        {!solaLettura && !pianificazione && <button onClick={() => setFasi([...fasi, faseVuota()])}>+ Aggiungi fase</button>}
       </div>
       {processi.error && <Alert type="warning">Elenco dei processi non disponibile: {processi.error}</Alert>}
-      {fasi.length > 0 ? (
+      {pianificazione && fasi.length === 0 ? (
+        <Empty>Un codice fittizio non si lavora: la sua distinta non ha ciclo di lavorazione</Empty>
+      ) : fasi.length > 0 ? (
         <div className="table-wrap">
           <table>
             <thead>
@@ -437,6 +563,7 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
                 <th>Descrizione fase</th>
                 <th className="num" style={{ width: 130 }} title="Minuti per lotto">Attrezzaggio (min/lotto)</th>
                 <th className="num" style={{ width: 130 }} title="Minuti per pezzo">Ciclo (min/pz)</th>
+                <th title="Materiali accessori che servono alla fase: utensili, maschere, stampi. Non entrano nei costi">Attrezzature</th>
                 <th>Note</th>
                 <th style={{ width: 110 }}></th>
               </tr>
@@ -471,6 +598,7 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
                   <td>
                     <CampoNumero step="0.0001" min="0" value={f.tempoCiclo} onChange={(v) => setFase(i, { tempoCiclo: v })} />
                   </td>
+                  <td><input value={f.attrezzature ?? ''} maxLength={500} aria-label="Attrezzature" placeholder="es. stampo S12" onChange={(e) => setFase(i, { attrezzature: e.target.value })} /></td>
                   <td><input value={f.note ?? ''} onChange={(e) => setFase(i, { note: e.target.value })} /></td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <button className="small" onClick={() => sposta(i, -1)} disabled={i === 0} aria-label="Sposta su" title="Sposta su"><Icona nome="su" /></button>{' '}
@@ -534,6 +662,137 @@ function CostoAcquistoModal({ articolo, onClose, onSaved }: { articolo: Articolo
   )
 }
 
+/** Parametri numerici del configuratore (es. L = lunghezza in M): moltiplicano la quantità delle righe che li indicano. */
+function ParametriView({ parametri, onChange, solaLettura }: { parametri: ParametroDistinta[]; onChange: (p: ParametroDistinta[]) => void; solaLettura: boolean }) {
+  const set = (i: number, patch: Partial<ParametroDistinta>) => onChange(parametri.map((p, j) => (j === i ? { ...p, ...patch } : p)))
+  return (
+    <>
+      <div className="card-header" style={{ marginTop: 24 }}>
+        <h2>Parametri</h2>
+        {!solaLettura && <button onClick={() => onChange([...parametri, parametroVuoto()])}>+ Aggiungi parametro</button>}
+      </div>
+      {parametri.length === 0 ? (
+        <p className="muted" style={{ fontSize: '0.8rem' }}>
+          Nessun parametro. Un parametro è un valore numerico chiesto dal configuratore (per esempio L, la lunghezza in metri):
+          la quantità delle righe che lo indicano viene moltiplicata per il suo valore.
+        </p>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style={{ width: 110 }}>Codice *</th>
+                <th>Descrizione</th>
+                <th style={{ width: 90 }}>Unità</th>
+                <th className="num" style={{ width: 110 }}>Minimo</th>
+                <th className="num" style={{ width: 110 }}>Massimo</th>
+                <th className="num" style={{ width: 110 }} title="Valore usato quando nessuno lo indica">Predefinito</th>
+                {!solaLettura && <th></th>}
+              </tr>
+            </thead>
+            <tbody>
+              {parametri.map((p, i) => (
+                <tr key={p.id ?? `nuovo-${i}`}>
+                  <td><input value={p.codice} maxLength={20} aria-label="Codice del parametro" placeholder="es. L" onChange={(e) => set(i, { codice: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '') })} /></td>
+                  <td><input value={p.descrizione ?? ''} maxLength={200} aria-label="Descrizione del parametro" placeholder="es. Lunghezza" onChange={(e) => set(i, { descrizione: e.target.value })} /></td>
+                  <td><input value={p.unitaMisura ?? ''} maxLength={10} aria-label="Unità del parametro" placeholder="es. M" onChange={(e) => set(i, { unitaMisura: e.target.value.toUpperCase() })} /></td>
+                  <td><CampoNumero facoltativo step="0.0001" placeholder="" aria-label="Minimo" value={p.minimo} onChange={(v) => set(i, { minimo: v })} /></td>
+                  <td><CampoNumero facoltativo step="0.0001" placeholder="" aria-label="Massimo" value={p.massimo} onChange={(v) => set(i, { massimo: v })} /></td>
+                  <td><CampoNumero facoltativo step="0.0001" placeholder="" aria-label="Predefinito" value={p.predefinito} onChange={(v) => set(i, { predefinito: v })} /></td>
+                  {!solaLettura && (
+                    <td><button className="danger small" onClick={() => onChange(parametri.filter((_, j) => j !== i))} aria-label="Elimina parametro" title="Elimina"><Icona nome="elimina" /></button></td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  )
+}
+
+/** Vincoli tra componenti condizionati (alternative o accessori): ESCLUDE = non insieme, RICHIEDE = il primo porta il secondo. */
+function VincoliView({ vincoli, righe, articoli, onChange, solaLettura }: {
+  vincoli: VincoloDistinta[]
+  righe: DistintaRiga[]
+  articoli: Articolo[]
+  onChange: (v: VincoloDistinta[]) => void
+  solaLettura: boolean
+}) {
+  const set = (i: number, patch: Partial<VincoloDistinta>) => onChange(vincoli.map((v, j) => (j === i ? { ...v, ...patch } : v)))
+  // Si collegano solo componenti condizionati di questa distinta
+  const scelte = new Map<number, string>()
+  righe.filter(condizionata).forEach((r) => {
+    if (r.componenteId != null && !scelte.has(r.componenteId)) {
+      const codice = articoli.find((a) => a.id === r.componenteId)?.codice ?? r.componenteCodice ?? r.componenteId
+      scelte.set(r.componenteId, `${codice} (${r.variante ? r.variante : 'accessorio'})`)
+    }
+  })
+  const opzioni = (attuale: number | null, codice?: string) => (
+    <>
+      <option value="">Seleziona…</option>
+      {[...scelte].map(([id, testo]) => <option key={id} value={id}>{testo}</option>)}
+      {attuale != null && !scelte.has(attuale) && <option value={attuale}>{codice ?? attuale}</option>}
+    </>
+  )
+  return (
+    <>
+      <div className="card-header" style={{ marginTop: 24 }}>
+        <h2>Vincoli tra le scelte</h2>
+        {!solaLettura && <button onClick={() => onChange([...vincoli, vincoloVuoto()])} disabled={scelte.size < 2}
+          title={scelte.size < 2 ? 'Servono almeno due alternative o accessori' : undefined}>+ Aggiungi vincolo</button>}
+      </div>
+      {vincoli.length === 0 ? (
+        <p className="muted" style={{ fontSize: '0.8rem' }}>
+          Nessun vincolo. Un vincolo dice quali scelte non possono stare insieme (<em>esclude</em>) o quale accessorio una scelta porta con
+          sé (<em>richiede</em>). Collega solo alternative di varianti o accessori facoltativi di questa distinta.
+        </p>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Se si sceglie *</th>
+                <th style={{ width: 130 }}>allora *</th>
+                <th>Componente *</th>
+                <th>Note</th>
+                {!solaLettura && <th></th>}
+              </tr>
+            </thead>
+            <tbody>
+              {vincoli.map((v, i) => (
+                <tr key={v.id ?? `nuovo-${i}`}>
+                  <td>
+                    <select value={v.seComponenteId ?? ''} aria-label="Se si sceglie" onChange={(e) => set(i, { seComponenteId: e.target.value ? Number(e.target.value) : null })}>
+                      {opzioni(v.seComponenteId, v.seCodice)}
+                    </select>
+                  </td>
+                  <td>
+                    <select value={v.tipo} aria-label="Tipo di vincolo" onChange={(e) => set(i, { tipo: e.target.value as VincoloDistinta['tipo'] })}>
+                      <option value="ESCLUDE">esclude</option>
+                      <option value="RICHIEDE">richiede</option>
+                    </select>
+                  </td>
+                  <td>
+                    <select value={v.alloraComponenteId ?? ''} aria-label="Componente collegato" onChange={(e) => set(i, { alloraComponenteId: e.target.value ? Number(e.target.value) : null })}>
+                      {opzioni(v.alloraComponenteId, v.alloraCodice)}
+                    </select>
+                  </td>
+                  <td><input value={v.note ?? ''} maxLength={500} aria-label="Note del vincolo" onChange={(e) => set(i, { note: e.target.value })} /></td>
+                  {!solaLettura && (
+                    <td><button className="danger small" onClick={() => onChange(vincoli.filter((_, j) => j !== i))} aria-label="Elimina vincolo" title="Elimina"><Icona nome="elimina" /></button></td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  )
+}
+
 // ------------------------------------------------------------------ esplosione
 
 function appiattisci(nodo: NodoEsplosione, out: NodoEsplosione[] = []) {
@@ -542,11 +801,76 @@ function appiattisci(nodo: NodoEsplosione, out: NodoEsplosione[] = []) {
   return out
 }
 
-function EsplosioneView({ id }: { id: number }) {
+/** Giorni prima della consegna: 0 = alla consegna */
+const giorniAvvio = (g?: number) => (g == null ? '' : g === 0 ? '0' : `-${g} gg`)
+
+/** Albero dell'esplosione: usato dalla tab Esplosione e dal configuratore. */
+function AlberoEsplosione({ radice }: { radice: NodoEsplosione }) {
+  const righe = appiattisci(radice)
+  return (
+    <div className="table-wrap">
+      <table className="tree">
+        <thead>
+          <tr>
+            <th>Articolo</th>
+            <th>Tipo</th>
+            <th className="num">Q.tà per padre</th>
+            <th className="num">Q.tà totale</th>
+            <th className="num">Costo unitario</th>
+            <th className="num">Costo totale</th>
+            <th className="num" title="Solo le fasi di questo articolo, per la sua quantità totale">Lavorazioni</th>
+            <th className="num" title="Solo le fasi di questo articolo, per la sua quantità totale">Tempo</th>
+            <th className="num" title="Giorni per comprare o produrre il codice (anagrafica articolo)">Lead time</th>
+            <th className="num" title="Giorni prima della consegna del prodotto in cui il codice va avviato o ordinato">Avvio</th>
+          </tr>
+        </thead>
+        <tbody>
+          {righe.map((n, i) => (
+            <tr key={i} style={{ fontWeight: n.livello === 0 ? 700 : undefined }}>
+              <td className="indent" style={{ ['--livello' as string]: n.livello }}>
+                <span className="liv">{n.livello > 0 ? `${n.livello}.` : ''}</span> {n.codice} — {n.descrizione}{' '}
+                {n.fantasma && <Badge color="magenta">fantasma</Badge>}{' '}
+                {n.variante ? <Badge color="orange">{n.variante}</Badge> : n.condizionata && <Badge color="orange">accessorio</Badge>}{' '}
+                {n.vista && n.vista !== 'TUTTE' && <Badge>{n.vista === 'TECNICA' ? 'solo tecnica' : 'solo produzione'}</Badge>}
+              </td>
+              <td><TipoArticoloBadge tipo={n.tipo} /></td>
+              <td className="num">{n.livello === 0 ? '' : `${num(n.quantitaPerPadre)} ${n.unitaMisura}`}</td>
+              <td className="num">{num(n.quantitaTotale)} {n.unitaMisura}</td>
+              <td className="num">{euro(n.costoUnitario)}</td>
+              <td className="num">{euro(n.costoTotale)}</td>
+              <td className="num muted">{n.costoLavorazioni ? euro(n.costoLavorazioni) : ''}</td>
+              <td className="num muted">{n.tempoLavorazioni ? durata(n.tempoLavorazioni) : ''}</td>
+              <td className="num muted">{n.leadTimeGiorni ? `${n.leadTimeGiorni} gg` : ''}</td>
+              <td className="num muted">{giorniAvvio(n.inizioGiorni)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** Scelta della vista: produzione (quella usata da produzione, costi e fabbisogni) o tecnica. */
+function CampoVista({ vista, setVista }: { vista: VistaDistinta; setVista: (v: VistaDistinta) => void }) {
+  return (
+    <Field label="Distinta">
+      <select value={vista} onChange={(e) => setVista(e.target.value as VistaDistinta)}>
+        <option value="PRODUZIONE">di produzione</option>
+        <option value="TECNICA">tecnica (progettazione)</option>
+      </select>
+    </Field>
+  )
+}
+
+function EsplosioneView({ id, configurabile }: { id: number; configurabile: boolean }) {
   const [quantita, setQuantita] = useState(1)
+  const [vista, setVista] = useState<VistaDistinta>('PRODUZIONE')
+  const [completa, setCompleta] = useState(false)
   const qtaFiltro = useDebounce(quantita)
-  const { data, error, loading } = useApi(() => api.get<Esplosione>(`/distinte-base/${id}/esplosione`, { quantita: qtaFiltro }), [id, qtaFiltro])
-  const righe = data ? appiattisci(data.radice) : []
+  const { data, error, loading } = useApi(
+    () => api.get<Esplosione>(`/distinte-base/${id}/esplosione`, { quantita: qtaFiltro, vista, completa: completa || null }),
+    [id, qtaFiltro, vista, completa],
+  )
 
   return (
     <div className="card">
@@ -554,47 +878,185 @@ function EsplosioneView({ id }: { id: number }) {
         <Field label="Quantità da produrre">
           <CampoNumero min="1" step="1" value={quantita} onChange={(v) => setQuantita(Math.max(1, v))} />
         </Field>
+        <CampoVista vista={vista} setVista={setVista} />
+        {configurabile && (
+          <label className="check" style={{ alignSelf: 'end', paddingBottom: 8 }} title="Mostra tutte le alternative e tutti gli accessori: solo consultazione, non è un prodotto reale">
+            <input type="checkbox" checked={completa} onChange={(e) => setCompleta(e.target.checked)} />
+            Con tutte le opzioni
+          </label>
+        )}
       </div>
       {error && <Alert>{error}</Alert>}
-      {loading && !data ? <Loading /> : (
-        <div className="table-wrap">
-          <table className="tree">
-            <thead>
-              <tr>
-                <th>Articolo</th>
-                <th>Tipo</th>
-                <th className="num">Q.tà per padre</th>
-                <th className="num">Q.tà totale</th>
-                <th className="num">Costo unitario</th>
-                <th className="num">Costo totale</th>
-                <th className="num" title="Solo le fasi di questo articolo, per la sua quantità totale">Lavorazioni</th>
-                <th className="num" title="Solo le fasi di questo articolo, per la sua quantità totale">Tempo</th>
-              </tr>
-            </thead>
-            <tbody>
-              {righe.map((n, i) => (
-                <tr key={i} style={{ fontWeight: n.livello === 0 ? 700 : undefined }}>
-                  <td className="indent" style={{ ['--livello' as string]: n.livello }}>
-                    <span className="liv">{n.livello > 0 ? `${n.livello}.` : ''}</span> {n.codice} — {n.descrizione}
-                  </td>
-                  <td><TipoArticoloBadge tipo={n.tipo} /></td>
-                  <td className="num">{n.livello === 0 ? '' : `${num(n.quantitaPerPadre)} ${n.unitaMisura}`}</td>
-                  <td className="num">{num(n.quantitaTotale)} {n.unitaMisura}</td>
-                  <td className="num">{euro(n.costoUnitario)}</td>
-                  <td className="num">{euro(n.costoTotale)}</td>
-                  <td className="num muted">{n.costoLavorazioni ? euro(n.costoLavorazioni) : ''}</td>
-                  <td className="num muted">{n.tempoLavorazioni ? durata(n.tempoLavorazioni) : ''}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {data && (
+        <div className="totali">
+          <div title="Percorso più lungo dal primo ordine alla consegna"><div className="label">Lead time cumulativo</div><div className="value">{data.leadTimeCumulativo ?? 0} gg</div></div>
+          {data.configurazione && !data.completa && <div><div className="label">Scelte (predefinite)</div><div className="value" style={{ fontSize: '0.95rem' }}>{data.configurazione}</div></div>}
         </div>
       )}
+      {data?.completa && <Alert type="info">Struttura con tutte le alternative e tutti gli accessori: serve a consultarla, quantità e costi non corrispondono a un prodotto reale.</Alert>}
+      {loading && !data ? <Loading /> : data && <AlberoEsplosione radice={data.radice} />}
       <p className="muted">
         Le quantità includono la percentuale di scarto. Il costo unitario comprende materiali e lavorazioni dei livelli sottostanti;
-        le colonne Lavorazioni e Tempo riguardano solo le fasi del singolo articolo.
+        le colonne Lavorazioni e Tempo riguardano solo le fasi del singolo articolo. Avvio: quanti giorni prima della consegna il codice
+        va ordinato o messo in produzione.
       </p>
     </div>
+  )
+}
+
+// ------------------------------------------------------------------ riepilogo
+
+function RiepilogoView({ id }: { id: number }) {
+  const [quantita, setQuantita] = useState(1)
+  const [vista, setVista] = useState<VistaDistinta>('PRODUZIONE')
+  const qtaFiltro = useDebounce(quantita)
+  const { data, error, loading } = useApi(() => api.get<Riepilogo>(`/distinte-base/${id}/riepilogo`, { quantita: qtaFiltro, vista }), [id, qtaFiltro, vista])
+  const massimo = Math.max(1, ...(data?.profilo ?? []).map((p) => p.numeroCodici))
+
+  return (
+    <>
+      <div className="card">
+        <div className="filters">
+          <Field label="Quantità da produrre">
+            <CampoNumero min="1" step="1" value={quantita} onChange={(v) => setQuantita(Math.max(1, v))} />
+          </Field>
+          <CampoVista vista={vista} setVista={setVista} />
+        </div>
+        {error && <Alert>{error}</Alert>}
+        {loading && !data ? <Loading /> : data && (
+          <div className="totali">
+            <div title="A pettine: un solo livello. Complessa: più livelli"><div className="label">Struttura</div><div className="value">{data.struttura === 'A_PETTINE' ? 'A pettine' : 'Complessa'}</div></div>
+            <div><div className="label">Profondità</div><div className="value">{data.profondita} {data.profondita === 1 ? 'livello' : 'livelli'}</div></div>
+            <div><div className="label">Codici diversi</div><div className="value">{data.codici.length}</div></div>
+            <div title="Percorso più lungo dal primo ordine alla consegna"><div className="label">Lead time cumulativo</div><div className="value">{data.leadTimeCumulativo} gg</div></div>
+          </div>
+        )}
+      </div>
+      {data && (
+        <div className="grid grid-2" style={{ gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 3fr)' }}>
+          <div className="card">
+            <h2>Profilo di numerosità</h2>
+            <table>
+              <thead><tr><th className="num">Livello</th><th>Codici</th></tr></thead>
+              <tbody>
+                {data.profilo.map((p) => (
+                  <tr key={p.livello}>
+                    <td className="num">{p.livello}</td>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <div style={{ height: 10, borderRadius: 3, background: 'var(--c-primary)', width: `${(p.numeroCodici / massimo) * 100}%`, minWidth: 4 }} />
+                        <span>{p.numeroCodici}</span>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="muted" style={{ fontSize: '0.8rem' }}>Quanti codici diversi a ogni livello: la forma (a clessidra, a piramide) dice dove si concentra la varietà.</p>
+          </div>
+          <div className="card">
+            <h2>Codici (esplosione riepilogativa)</h2>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th className="num" title="Livello più basso a cui il codice compare in questa distinta">Liv.</th>
+                    <th>Codice</th>
+                    <th>Tipo</th>
+                    <th className="num" title="Quantità totale su tutti i livelli, scarto compreso">Quantità</th>
+                    <th>Azione</th>
+                    <th className="num">Lead time</th>
+                    <th className="num" title="Giorni prima della consegna in cui avviarlo o ordinarlo">Avvio</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.codici.map((c) => (
+                    <tr key={c.articoloId}>
+                      <td className="num">{c.livello}</td>
+                      <td>{c.codice} — {c.descrizione}</td>
+                      <td><TipoArticoloBadge tipo={c.tipo} /></td>
+                      <td className="num">{num(c.quantita)} {c.unitaMisura}</td>
+                      <td><AzioneBadge azione={c.azione} /></td>
+                      <td className="num muted">{c.leadTimeGiorni ? `${c.leadTimeGiorni} gg` : ''}</td>
+                      <td className="num">{giorniAvvio(c.inizioGiorni)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="muted" style={{ fontSize: '0.8rem' }}>
+              Ogni codice compare una volta con la quantità totale di tutti i livelli. Il lead time si indica nella scheda dell'articolo.
+            </p>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+// ------------------------------------------------------------------ configuratore
+
+function ConfiguratoreView({ id, codice, attiva }: { id: number; codice: string; attiva: boolean }) {
+  const navigate = useNavigate()
+  const puoCreareOrdini = usePuoScrivere('PRODUZIONE') && attiva
+  const opzioni = useApi(() => api.get<OpzioniConfigurazione>(`/distinte-base/${id}/opzioni`), [id])
+  const [scelte, setScelte] = useState<Scelte>(SCELTE_VUOTE)
+  const [quantita, setQuantita] = useState(1)
+  const { occupato, errore, esegui } = useInvio()
+  const req = opzioni.data ? richiesta(opzioni.data, scelte) : null
+  // Il calcolo parte quando le scelte restano ferme per un attimo
+  const chiave = useDebounce(req ? JSON.stringify({ quantita, ...parametriQuery(req) }) : '')
+  const calcolo = useApi<Configurato | null>(
+    () => (chiave ? api.get<Configurato>(`/distinte-base/${id}/configura`, JSON.parse(chiave)) : Promise.resolve(null)),
+    [id, chiave],
+  )
+  const c = calcolo.error ? null : calcolo.data
+
+  const creaOrdine = () =>
+    esegui(async () => {
+      if (!req) return
+      const ordine = await api.post<OrdineProduzione>('/produzione', { distintaId: id, quantita, configurazione: req })
+      navigate(`/produzione/${ordine.id}`)
+    })
+
+  if (opzioni.error) return <Alert>{opzioni.error}</Alert>
+  if (!opzioni.data) return <Loading />
+
+  return (
+    <>
+      <div className="card">
+        <h2>Scelte</h2>
+        <Questionario opzioni={opzioni.data} scelte={scelte} onChange={setScelte} codiceRadice={codice} />
+        <div className="filters" style={{ marginTop: 16 }}>
+          <Field label="Quantità">
+            <CampoNumero min="1" step="1" value={quantita} onChange={(v) => setQuantita(Math.max(1, v))} />
+          </Field>
+          <button onClick={() => setScelte(SCELTE_VUOTE)} style={{ alignSelf: 'end' }}>Torna alle predefinite</button>
+          {puoCreareOrdini && (
+            <button className="primary" style={{ alignSelf: 'end' }} onClick={creaOrdine} disabled={occupato || !c || calcolo.loading}
+              title="Crea un ordine di produzione in bozza con queste scelte">
+              Crea ordine di produzione
+            </button>
+          )}
+        </div>
+        {errore && <Alert>{errore}</Alert>}
+        {calcolo.error && <Alert type="warning">Configurazione non ammessa: {calcolo.error}</Alert>}
+        {!attiva && <Alert type="info">Il configuratore usa questa versione, ma l'ordine di produzione si crea solo dalla versione attiva.</Alert>}
+      </div>
+      {c && (
+        <div className="card">
+          <p style={{ marginTop: 0 }}><strong>{c.descrizione || 'Configurazione predefinita'}</strong></p>
+          <div className="totali">
+            <div><div className="label">Materiali</div><div className="value">{euro(c.costoMateriali)}</div></div>
+            <div><div className="label">Lavorazioni</div><div className="value">{euro(c.costoLavorazioni)}</div></div>
+            <div><div className="label">Costo unitario</div><div className="value">{euro(c.costoUnitario)}</div></div>
+            <div><div className="label">Costo totale ({num(c.quantita)} pz)</div><div className="value">{euro(c.costoTotale)}</div></div>
+            <div><div className="label">Lead time cumulativo</div><div className="value">{c.leadTimeCumulativo} gg</div></div>
+          </div>
+          <AlberoEsplosione radice={c.radice} />
+        </div>
+      )}
+    </>
   )
 }
 
@@ -800,9 +1262,9 @@ function TabellaFabbisogni({ righe }: { righe: Fabbisogno[] }) {
   )
 }
 
-function FabbisogniView({ id, attiva }: { id: number; attiva: boolean }) {
-  // Si produce solo dalla versione attiva (rilasciata)
-  const puoProdurre = usePuoScrivere('DISTINTA_BASE') && attiva
+function FabbisogniView({ id, attiva, configurabile, pianificazione }: { id: number; attiva: boolean; configurabile: boolean; pianificazione: boolean }) {
+  // Si produce solo dalla versione attiva (rilasciata); un codice fittizio non si produce
+  const puoProdurre = usePuoScrivere('DISTINTA_BASE') && attiva && !pianificazione
   const vedeOrdini = useTenant().permesso('PRODUZIONE') !== 'NESSUNO'
   const [quantita, setQuantita] = useState(1)
   // null = non ancora scelto: vale il deposito predefinito, lo stesso da cui scarica la produzione
@@ -874,8 +1336,16 @@ function FabbisogniView({ id, attiva }: { id: number; attiva: boolean }) {
             )}
           </Alert>
         )}
-        {!attiva && (
+        {pianificazione ? (
+          <Alert type="info">
+            Distinta di pianificazione: un codice fittizio non si produce. Per passare da una previsione ai fabbisogni dei prodotti e dei
+            componenti usa il <Link to="/piano-fabbisogni">Piano fabbisogni</Link>.
+          </Alert>
+        ) : !attiva && (
           <Alert type="info">Si produce solo dalla versione attiva della distinta: questa è in bozza o obsoleta. Qui puoi solo verificare i fabbisogni.</Alert>
+        )}
+        {configurabile && !pianificazione && (
+          <Alert type="info">Distinta configurabile: qui si usano le scelte predefinite. Per produrre altre varianti usa la scheda Configuratore.</Alert>
         )}
         {puoProdurre && soloVerifica && (
           <Alert type="info">Con «Tutti i depositi» le giacenze vengono sommate: per registrare la produzione scegli in Deposito quello da cui scaricare i componenti.</Alert>

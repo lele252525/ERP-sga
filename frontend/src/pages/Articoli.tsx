@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
-import type { Articolo, ConversioneArticolo, ConversioniArticolo, Impiego, TipoArticolo, UnitaMisura } from '../api/types'
-import { Alert, Badge, Empty, Field, Loading, Modal, PageHeader, CampoNumero, Icona } from '../components/ui'
+import { Link } from 'react-router'
+import type { AnalisiEliminazione, Articolo, ConversioneArticolo, ConversioniArticolo, Impiego, Implosione, Soggetto, TipoArticolo, UnitaMisura } from '../api/types'
+import { Alert, Badge, Empty, Field, Loading, Modal, PageHeader, CampoNumero, Icona, Tabs } from '../components/ui'
 import { StatoDistintaBadge } from './DistinteBase'
 import { usePuoScrivere, useTenant } from '../context/TenantContext'
 import { etichetta, euro, num, perc } from '../utils/format'
-import { messaggioErrore, useApi, useDebounce, useInvio } from '../utils/useApi'
+import { useApi, useDebounce, useInvio } from '../utils/useApi'
 import { ALIQUOTA_PREDEFINITA, NATURE_IVA, TIPI_ARTICOLO } from '../utils/costanti'
 
 
@@ -16,7 +17,12 @@ const coloreTipo: Record<TipoArticolo, string> = {
   PRODOTTO_FINITO: 'viola',
   MERCE: 'pink',
   SERVIZIO: 'yellow',
+  // Codice di pianificazione: non esiste fisicamente
+  FITTIZIO: '',
 }
+
+/** Tipi che non hanno mai giacenza: servizi e codici fittizi */
+const senzaMagazzino = (t: TipoArticolo) => t === 'SERVIZIO' || t === 'FITTIZIO'
 
 export function TipoArticoloBadge({ tipo }: { tipo: TipoArticolo }) {
   return <Badge color={coloreTipo[tipo]}>{etichetta(tipo)}</Badge>
@@ -35,6 +41,10 @@ const nuovo = (): Articolo => ({
   gestitoAMagazzino: true,
   attivo: true,
   note: '',
+  famiglia: '',
+  leadTimeGiorni: 0,
+  lottoRiordino: 0,
+  fornitoreId: null,
 })
 
 export default function Articoli() {
@@ -46,22 +56,13 @@ export default function Articoli() {
   const qFiltro = useDebounce(q)
   const { data, error, loading, reload } = useApi(() => api.get<Articolo[]>('/articoli', { q: qFiltro, tipo }), [qFiltro, tipo])
   const [modifica, setModifica] = useState<Articolo | null>(null)
-  const [doveUsato, setDoveUsato] = useState<{ articolo: Articolo; impieghi: Impiego[] } | null>(null)
-  const [erroreDoveUsato, setErroreDoveUsato] = useState<string | null>(null)
-
-  const apriDoveUsato = async (a: Articolo) => {
-    setErroreDoveUsato(null)
-    try {
-      const impieghi = await api.get<Impiego[]>(`/distinte-base/dove-usato/${a.id}`)
-      setDoveUsato({ articolo: a, impieghi })
-    } catch (e) {
-      setErroreDoveUsato(messaggioErrore(e))
-    }
-  }
+  const [doveUsato, setDoveUsato] = useState<Articolo | null>(null)
+  // Famiglie già usate: proposte nel campo Famiglia della scheda
+  const famiglie = [...new Set((data ?? []).map((a) => a.famiglia).filter((f): f is string => !!f))].sort()
 
   return (
     <>
-      <PageHeader title="Articoli" subtitle="Materie prime, semilavorati, prodotti finiti, merci e servizi">
+      <PageHeader title="Articoli" subtitle="Materie prime, semilavorati, prodotti finiti, merci, servizi e codici fittizi">
         {puoScrivere && (
         <button className="primary" onClick={() => setModifica(nuovo())}>
           + Nuovo articolo
@@ -84,7 +85,6 @@ export default function Articoli() {
           </Field>
         </div>
         {error && <Alert>{error}</Alert>}
-        {erroreDoveUsato && <Alert onClose={() => setErroreDoveUsato(null)}>{erroreDoveUsato}</Alert>}
         {loading && !data ? (
           <Loading />
         ) : data && data.length > 0 ? (
@@ -109,6 +109,7 @@ export default function Articoli() {
                     <td><strong>{a.codice}</strong></td>
                     <td>
                       {a.descrizione} {!a.attivo && <Badge>disattivo</Badge>}
+                      {a.famiglia && <div className="muted" style={{ fontSize: '0.75rem' }}>famiglia {a.famiglia}</div>}
                     </td>
                     <td><TipoArticoloBadge tipo={a.tipo} /></td>
                     <td>{a.unitaMisura}</td>
@@ -118,7 +119,7 @@ export default function Articoli() {
                     <td className="num">{a.gestitoAMagazzino ? num(a.scortaMinima) : '—'}</td>
                     <td className="center">
                       {vedeDistinte && (
-                        <button className="link small" onClick={(e) => { e.stopPropagation(); void apriDoveUsato(a) }}>
+                        <button className="link small" onClick={(e) => { e.stopPropagation(); setDoveUsato(a) }}>
                           dove usato
                         </button>
                       )}
@@ -136,6 +137,7 @@ export default function Articoli() {
       {modifica && (
         <ArticoloForm
           articolo={modifica}
+          famiglie={famiglie}
           onClose={() => setModifica(null)}
           onSaved={() => {
             setModifica(null)
@@ -144,42 +146,172 @@ export default function Articoli() {
         />
       )}
 
-      {doveUsato && (
-        <Modal title={`Dove è usato ${doveUsato.articolo.codice}`} onClose={() => setDoveUsato(null)}>
-          {doveUsato.impieghi.length === 0 ? (
-            <Empty>L'articolo non è componente di nessuna distinta base</Empty>
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Articolo padre</th>
-                  <th>Versione</th>
-                  <th className="num">Quantità</th>
-                </tr>
-              </thead>
-              <tbody>
-                {doveUsato.impieghi.map((i) => (
-                  <tr key={i.distintaId}>
-                    <td>{i.articoloCodice} — {i.articoloDescrizione}</td>
-                    <td>v{i.versione} {i.stato ? <StatoDistintaBadge stato={i.stato} /> : i.attiva && <Badge color="green">attiva</Badge>}</td>
-                    <td className="num">{num(i.quantita)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Modal>
-      )}
+      {doveUsato && <DoveUsato articolo={doveUsato} onClose={() => setDoveUsato(null)} />}
     </>
   )
 }
 
-function ArticoloForm({ articolo, onClose, onSaved }: { articolo: Articolo; onClose: () => void; onSaved: () => void }) {
+type TabDoveUsato = 'diretto' | 'implosione' | 'eliminazione'
+
+/** Dove è usato un articolo: primo livello, tutti i livelli (implosione) e analisi prima di eliminarlo. */
+function DoveUsato({ articolo, onClose }: { articolo: Articolo; onClose: () => void }) {
+  const [tab, setTab] = useState<TabDoveUsato>('diretto')
+  return (
+    <Modal title={`Dove è usato ${articolo.codice}`} onClose={onClose} wide>
+      <p className="muted" style={{ marginTop: 0 }}>{articolo.descrizione}</p>
+      <Tabs<TabDoveUsato>
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          ['diretto', 'Primo livello'],
+          ['implosione', 'Tutti i livelli (implosione)'],
+          ['eliminazione', 'Prima di eliminare'],
+        ]}
+      />
+      {tab === 'diretto' && <ImpieghiDiretti articolo={articolo} />}
+      {tab === 'implosione' && <ImplosioneView articolo={articolo} />}
+      {tab === 'eliminazione' && <EliminazioneView articolo={articolo} />}
+    </Modal>
+  )
+}
+
+function TabellaImpieghi({ impieghi, unita }: { impieghi: Impiego[]; unita: string }) {
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th>Articolo padre</th>
+          <th>Versione</th>
+          <th className="num">Quantità per 1 unità</th>
+        </tr>
+      </thead>
+      <tbody>
+        {impieghi.map((i) => (
+          <tr key={i.distintaId}>
+            <td><Link to={`/distinte-base/${i.distintaId}`}>{i.articoloCodice}</Link> — {i.articoloDescrizione}</td>
+            <td>v{i.versione} {i.stato ? <StatoDistintaBadge stato={i.stato} /> : i.attiva && <Badge color="green">attiva</Badge>}</td>
+            <td className="num">{num(i.quantita)} {unita}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function ImpieghiDiretti({ articolo }: { articolo: Articolo }) {
+  const { data, error } = useApi(() => api.get<Impiego[]>(`/distinte-base/dove-usato/${articolo.id}`), [articolo.id])
+  if (error) return <Alert>{error}</Alert>
+  if (!data) return <Loading />
+  return (
+    <>
+      {data.length === 0 ? <Empty>L'articolo non è componente di nessuna distinta base</Empty> : <TabellaImpieghi impieghi={data} unita={articolo.unitaMisura} />}
+      <p className="muted" style={{ fontSize: '0.8rem' }}>Distinte (tutte le versioni) in cui l'articolo è un componente diretto.</p>
+    </>
+  )
+}
+
+function ImplosioneView({ articolo }: { articolo: Articolo }) {
+  const { data, error } = useApi(() => api.get<Implosione>(`/distinte-base/implosione/${articolo.id}`), [articolo.id])
+  if (error) return <Alert>{error}</Alert>
+  if (!data) return <Loading />
+  return (
+    <>
+      {data.impieghi.length === 0 ? <Empty>L'articolo non è contenuto in nessuna distinta attiva</Empty> : (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Contenuto in</th>
+                <th>Tipo</th>
+                <th className="num" title="Livello del padre: 0 = prodotto che nessun altro contiene">Livello</th>
+                <th className="num" title="Quantità del componente in 1 unità del padre, sommando tutti i percorsi">Quantità per 1 unità</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.impieghi.map((i) => (
+                <tr key={i.articoloId}>
+                  <td><Link to={`/distinte-base/${i.distintaId}`}>{i.codice}</Link> — {i.descrizione} <span className="muted">v{i.versione}</span></td>
+                  <td><TipoArticoloBadge tipo={i.tipo} /></td>
+                  <td className="num">{i.livello}</td>
+                  <td className="num">{num(i.quantita)} {articolo.unitaMisura}</td>
+                  <td>
+                    {i.diretto ? <Badge color="blue">diretto</Badge> : <span className="muted">tramite semilavorati</span>}{' '}
+                    {i.condizionata && <Badge color="orange">con opzione</Badge>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="muted" style={{ fontSize: '0.8rem' }}>
+        Semilavorati e prodotti delle distinte attive che contengono {data.codice} a qualunque livello (livello del codice: {data.livello}).
+        «Con opzione»: è contenuto solo con una certa variante o accessorio.
+      </p>
+    </>
+  )
+}
+
+function EliminazioneView({ articolo }: { articolo: Articolo }) {
+  const { data, error } = useApi(() => api.get<AnalisiEliminazione>(`/distinte-base/eliminazione/${articolo.id}`), [articolo.id])
+  if (error) return <Alert>{error}</Alert>
+  if (!data) return <Loading />
+  const conGiacenza = data.esclusivi.filter((e) => e.giacenza !== 0).length
+  return (
+    <>
+      {data.impieghi.length > 0 ? (
+        <>
+          <Alert type="warning">{data.codice} è ancora un componente di {data.impieghi.length === 1 ? 'una distinta' : `${data.impieghi.length} distinte`}: toglilo da lì prima di eliminarlo o disattivarlo.</Alert>
+          <TabellaImpieghi impieghi={data.impieghi} unita={articolo.unitaMisura} />
+        </>
+      ) : (
+        <p style={{ marginTop: 0 }}>{data.codice} non è componente di nessuna distinta.</p>
+      )}
+      <h3>Componenti usati solo da {data.codice}</h3>
+      {data.esclusivi.length === 0 ? <Empty>Nessun componente esclusivo: tutti i componenti servono anche ad altri articoli</Empty> : (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Componente</th>
+                <th>Tipo</th>
+                <th className="num">Livello</th>
+                <th className="num" title="Quantità in 1 unità di questo articolo">Quantità per 1 unità</th>
+                <th className="num">Giacenza</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.esclusivi.map((e) => (
+                <tr key={e.articoloId}>
+                  <td>{e.codice} — {e.descrizione} {e.haDistinta && <Badge color="blue">ha distinta</Badge>}</td>
+                  <td><TipoArticoloBadge tipo={e.tipo} /></td>
+                  <td className="num">{e.livello}</td>
+                  <td className="num">{num(e.quantita)} {e.unitaMisura}</td>
+                  <td className={`num ${e.giacenza !== 0 ? 'neg' : ''}`}>{num(e.giacenza)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="muted" style={{ fontSize: '0.8rem' }}>
+        Sono i componenti della struttura di {data.codice} che nessun altro articolo usa: se elimini {data.codice} vanno eliminati o
+        disattivati con lui.{conGiacenza > 0 && ` ${conGiacenza === 1 ? 'Uno ha' : `${conGiacenza} hanno`} ancora giacenza: va consumata o rettificata per non lasciare rimanenze.`}
+      </p>
+    </>
+  )
+}
+
+function ArticoloForm({ articolo, famiglie, onClose, onSaved }: { articolo: Articolo; famiglie: string[]; onClose: () => void; onSaved: () => void }) {
   const puoScrivere = usePuoScrivere('ARTICOLI')
   const [a, setA] = useState<Articolo>(articolo)
   const { occupato, errore, esegui } = useInvio()
   const set = <K extends keyof Articolo>(k: K, v: Articolo[K]) => setA((prev) => ({ ...prev, [k]: v }))
   const unita = useApi(() => api.get<UnitaMisura[]>('/unita-misura'))
+  // Fornitore abituale: soggetti fornitori (anche clienti-fornitori)
+  const fornitori = useApi(() => api.get<Soggetto[]>('/soggetti', { ruolo: 'FORNITORE' }))
+  const fittizio = a.tipo === 'FITTIZIO'
   // Conversioni proprie dell'articolo (1 unità = fattore unità base): null finché non sono caricate
   const [conversioni, setConversioni] = useState<RigaConversione[] | null>(articolo.id ? null : [])
   const [conversioniModificate, setConversioniModificate] = useState(false)
@@ -228,7 +360,7 @@ function ArticoloForm({ articolo, onClose, onSaved }: { articolo: Articolo; onCl
             value={a.tipo}
             onChange={(e) => {
               const tipo = e.target.value as TipoArticolo
-              setA((p) => ({ ...p, tipo, gestitoAMagazzino: tipo === 'SERVIZIO' ? false : p.gestitoAMagazzino }))
+              setA((p) => ({ ...p, tipo, gestitoAMagazzino: senzaMagazzino(tipo) ? false : p.gestitoAMagazzino }))
             }}
           >
             {TIPI_ARTICOLO.map((t) => (
@@ -276,7 +408,8 @@ function ArticoloForm({ articolo, onClose, onSaved }: { articolo: Articolo; onCl
       </div>
       <div className="grid grid-3" style={{ marginTop: 12, alignItems: 'end' }}>
         <label className="check">
-          <input type="checkbox" checked={a.gestitoAMagazzino} disabled={a.tipo === 'SERVIZIO'} onChange={(e) => set('gestitoAMagazzino', e.target.checked)} />
+          <input type="checkbox" checked={a.gestitoAMagazzino} disabled={senzaMagazzino(a.tipo)} onChange={(e) => set('gestitoAMagazzino', e.target.checked)}
+            title={fittizio ? 'Un codice fittizio non esiste fisicamente: non ha giacenza' : 'Non gestito ma con una distinta attiva = fantasma: in produzione si prelevano i suoi componenti'} />
           Gestito a magazzino
         </label>
         <Field label="Scorta minima">
@@ -287,12 +420,46 @@ function ArticoloForm({ articolo, onClose, onSaved }: { articolo: Articolo; onCl
           Attivo
         </label>
       </div>
+      <div className="grid grid-4" style={{ marginTop: 12 }}>
+        <Field label="Famiglia" campo="famiglia">
+          <input value={a.famiglia ?? ''} maxLength={50} list="famiglie-articoli" placeholder="es. SEDIE" onChange={(e) => set('famiglia', e.target.value)}
+            title="Raggruppa codici con caratteristiche comuni" />
+          <datalist id="famiglie-articoli">
+            {famiglie.map((f) => <option key={f} value={f} />)}
+          </datalist>
+        </Field>
+        <Field label="Lead time (giorni)" campo="leadTimeGiorni">
+          <CampoNumero step="1" min="0" max="3650" value={a.leadTimeGiorni ?? 0} onChange={(v) => set('leadTimeGiorni', Math.round(v))}
+            title="Giorni per comprare o produrre l'articolo: servono al profilo temporale della distinta" />
+        </Field>
+        <Field label="Lotto di riordino" campo="lottoRiordino">
+          <CampoNumero step="0.0001" min="0" value={a.lottoRiordino ?? 0} disabled={fittizio} onChange={(v) => set('lottoRiordino', v)}
+            title="Gli ordini suggeriti dal piano dei fabbisogni si arrotondano a multipli di questa quantità (vuoto = nessun arrotondamento)" />
+        </Field>
+        <Field label="Fornitore abituale" campo="fornitoreId">
+          <select value={a.fornitoreId ?? ''} disabled={fittizio} onChange={(e) => set('fornitoreId', e.target.value ? Number(e.target.value) : null)}>
+            <option value="">—</option>
+            {fornitori.data?.filter((s) => s.attivo !== false || s.id === a.fornitoreId).map((s) => (
+              <option key={s.id} value={s.id}>{s.nomeVisualizzato ?? s.denominazione}</option>
+            ))}
+            {a.fornitoreId != null && !fornitori.data?.some((s) => s.id === a.fornitoreId) && (
+              <option value={a.fornitoreId}>{a.fornitoreNome ?? a.fornitoreId}</option>
+            )}
+          </select>
+        </Field>
+      </div>
+      {fittizio && (
+        <p className="muted" style={{ fontSize: '0.8rem', margin: '4px 0 0' }}>
+          Un codice fittizio (famiglia, prodotto medio, modulo) serve solo a pianificare: non ha giacenza, non si compra e non si
+          produce. Gli si può dare una distinta di pianificazione con i coefficienti del mix.
+        </p>
+      )}
       <div className="grid" style={{ marginTop: 12 }}>
         <Field label="Note">
           <textarea value={a.note ?? ''} onChange={(e) => set('note', e.target.value)} />
         </Field>
       </div>
-      {a.tipo !== 'SERVIZIO' && (
+      {!senzaMagazzino(a.tipo) && (
         <ConversioniArticoloView
           base={base}
           righe={conversioni}

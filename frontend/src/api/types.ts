@@ -85,7 +85,8 @@ export interface Processo {
   note?: string | null
 }
 
-export type TipoArticolo = 'MATERIA_PRIMA' | 'SEMILAVORATO' | 'PRODOTTO_FINITO' | 'MERCE' | 'SERVIZIO'
+/** FITTIZIO: codice di pianificazione (famiglia, prodotto medio, modulo); mai gestito a magazzino */
+export type TipoArticolo = 'MATERIA_PRIMA' | 'SEMILAVORATO' | 'PRODOTTO_FINITO' | 'MERCE' | 'SERVIZIO' | 'FITTIZIO'
 
 export interface Articolo {
   id?: Id
@@ -101,6 +102,15 @@ export interface Articolo {
   gestitoAMagazzino: boolean
   attivo: boolean
   note?: string | null
+  /** Salvata maiuscola. Attenzione: null nel PUT la azzera, rimandare sempre il valore letto */
+  famiglia?: string | null
+  leadTimeGiorni?: number | null
+  /** 0 = nessun arrotondamento degli ordini suggeriti */
+  lottoRiordino?: number | null
+  /** Fornitore abituale (FORNITORE o CLIENTE_FORNITORE). null nel PUT lo azzera */
+  fornitoreId?: Id | null
+  /** Sola lettura */
+  fornitoreNome?: string | null
 }
 
 export type TipoSoggetto = 'CLIENTE' | 'FORNITORE' | 'CLIENTE_FORNITORE'
@@ -142,6 +152,36 @@ export interface DistintaSintesi {
   numeroComponenti: number
   numeroFasi: number
   stato: StatoDistinta
+  /** Distinta di un codice fittizio */
+  pianificazione?: boolean
+  /** Ha varianti, accessori facoltativi o parametri */
+  configurabile?: boolean
+}
+
+/** Distinta combinata: la riga vale per entrambe le viste, solo per la tecnica o solo per la produzione */
+export type VistaDistinta = 'TUTTE' | 'TECNICA' | 'PRODUZIONE'
+export type TipoVincolo = 'ESCLUDE' | 'RICHIEDE'
+
+/** Parametro numerico del configuratore: moltiplica la quantità delle righe che lo indicano */
+export interface ParametroDistinta {
+  id?: Id
+  codice: string
+  descrizione?: string | null
+  unitaMisura?: string | null
+  minimo?: number | null
+  massimo?: number | null
+  predefinito?: number | null
+}
+
+/** Vincolo tra due componenti condizionati (alternative di varianti o accessori) della stessa distinta */
+export interface VincoloDistinta {
+  id?: Id
+  tipo: TipoVincolo
+  seComponenteId: Id | null
+  seCodice?: string
+  alloraComponenteId: Id | null
+  alloraCodice?: string
+  note?: string | null
 }
 
 /** Solo la bozza si modifica; una sola versione per articolo è rilasciata (in uso). */
@@ -165,6 +205,18 @@ export interface DistintaRiga {
   fattoreConversione?: number
   quantitaBase?: number
   unitaBase?: string
+  /** Default TUTTE */
+  vista?: VistaDistinta | null
+  /** Gruppo di alternative (es. COLORE), salvato maiuscolo: si sceglie una sola riga del gruppo */
+  variante?: string | null
+  /** Accessorio facoltativo (non insieme a variante) */
+  opzionale?: boolean | null
+  /** Alternativa proposta del gruppo, o accessorio incluso di default */
+  predefinita?: boolean | null
+  /** Codice del parametro che moltiplica la quantità */
+  parametro?: string | null
+  /** Sola lettura: componente non gestito a magazzino con distinta attiva */
+  fantasma?: boolean
 }
 
 /** Fase del ciclo di lavorazione. Tempi in minuti: attrezzaggio per lotto, ciclo per pezzo. DistintaBaseDto.Fase */
@@ -180,6 +232,8 @@ export interface DistintaFase {
   tempoAttrezzaggio: number
   tempoCiclo: number
   note?: string | null
+  /** Materiali accessori: utensili, maschere, stampi */
+  attrezzature?: string | null
 }
 
 /**
@@ -207,6 +261,12 @@ export interface Distinta {
   stato?: StatoDistinta
   rilasciataIl?: string | null
   rilasciataDa?: string | null
+  /** In scrittura assente/null lascia invariati parametri e vincoli */
+  parametri?: ParametroDistinta[]
+  vincoli?: VincoloDistinta[]
+  /** Sola lettura */
+  pianificazione?: boolean
+  configurabile?: boolean
 }
 
 /**
@@ -227,6 +287,16 @@ export interface NodoEsplosione {
   costoLavorazioni: number
   tempoLavorazioni: number
   componenti: NodoEsplosione[]
+  /** Riga di distinta da cui deriva (null per la radice) */
+  rigaId?: Id | null
+  fantasma?: boolean
+  /** Dipende da una scelta di configurazione */
+  condizionata?: boolean
+  variante?: string | null
+  vista?: VistaDistinta | null
+  leadTimeGiorni?: number
+  /** Giorni prima della consegna in cui avviare o ordinare il codice */
+  inizioGiorni?: number
 }
 
 /** Fase calcolata per una quantità (righe delle tab Costi e Tempi). Tempi in minuti, costi in euro. */
@@ -303,6 +373,167 @@ export interface Esplosione {
   distintaId: Id
   quantita: number
   radice: NodoEsplosione
+  vista?: VistaDistinta
+  /** Scelte applicate (vuota se la distinta non è configurabile) */
+  configurazione?: string | null
+  leadTimeCumulativo?: number
+  /** Struttura con tutte le alternative (solo consultazione) */
+  completa?: boolean
+}
+
+/** Cosa fare di un codice nella pianificazione */
+export type AzioneCodice = 'PRODURRE' | 'ACQUISTARE' | 'FANTASMA' | 'PIANIFICAZIONE'
+
+export interface VoceRiepilogo {
+  articoloId: Id
+  codice: string
+  descrizione: string
+  tipo: TipoArticolo
+  unitaMisura: string
+  livello: number
+  quantita: number
+  azione: AzioneCodice
+  leadTimeGiorni: number
+  inizioGiorni: number
+}
+
+/** Esplosione riepilogativa: ogni codice una volta, con quantità totale e livello più basso */
+export interface Riepilogo {
+  distintaId: Id
+  articoloId: Id
+  articoloCodice: string
+  quantita: number
+  vista: VistaDistinta
+  profondita: number
+  struttura: 'A_PETTINE' | 'COMPLESSA'
+  leadTimeCumulativo: number
+  codici: VoceRiepilogo[]
+  profilo: { livello: number; numeroCodici: number }[]
+}
+
+/** Alternativa di un gruppo o accessorio proposto dal configuratore */
+export interface Opzione {
+  rigaId: Id
+  componenteId: Id
+  codice: string
+  descrizione: string
+  quantita: number
+  unitaMisura: string
+  predefinita: boolean
+}
+
+/** Questionario del configuratore su tutti i livelli */
+export interface OpzioniConfigurazione {
+  distintaId: Id
+  gruppi: { distintaId: Id; articoloCodice: string; nome: string; alternative: Opzione[] }[]
+  facoltative: { distintaId: Id; articoloCodice: string; opzione: Opzione }[]
+  parametri: { distintaId: Id; articoloCodice: string; parametro: ParametroDistinta }[]
+  vincoli: VincoloDistinta[]
+}
+
+/** Scelte di configurazione: righe scelte, accessori rifiutati, valori dei parametri. Quello che manca è predefinito */
+export interface RichiestaConfigurazione {
+  scelte: Id[]
+  escluse: Id[]
+  parametri: Record<string, number>
+}
+
+export interface Configurato {
+  distintaId: Id
+  quantita: number
+  descrizione: string
+  radice: NodoEsplosione
+  costoMateriali: number
+  costoLavorazioni: number
+  costoUnitario: number
+  costoTotale: number
+  leadTimeCumulativo: number
+}
+
+/** Livello di un codice (low-level code): il più basso tra tutti i suoi impieghi */
+export interface LivelloArticolo {
+  articoloId: Id
+  codice: string
+  descrizione: string
+  tipo: TipoArticolo
+  livello: number
+  haDistinta: boolean
+  fantasma: boolean
+  numeroPadri: number
+}
+
+/** Implosione multilivello: quanto del componente c'è in 1 unità di ogni padre */
+export interface Implosione {
+  articoloId: Id
+  codice: string
+  descrizione: string
+  livello: number
+  impieghi: {
+    articoloId: Id
+    codice: string
+    descrizione: string
+    tipo: TipoArticolo
+    livello: number
+    quantita: number
+    diretto: boolean
+    condizionata: boolean
+    distintaId: Id
+    versione: number
+  }[]
+}
+
+/** Prima di eliminare un codice: dove è usato e componenti usati solo da lui */
+export interface AnalisiEliminazione {
+  articoloId: Id
+  codice: string
+  descrizione: string
+  impieghi: Impiego[]
+  esclusivi: {
+    articoloId: Id
+    codice: string
+    descrizione: string
+    tipo: TipoArticolo
+    unitaMisura: string
+    livello: number
+    quantita: number
+    giacenza: number
+    haDistinta: boolean
+  }[]
+}
+
+/** Distinte in uso con gli stessi componenti e le stesse quantità */
+export interface GruppoDuplicati {
+  numeroComponenti: number
+  distinte: { distintaId: Id; articoloId: Id; codice: string; descrizione: string; versione: number }[]
+}
+
+export interface FabbisognoPiano {
+  articoloId: Id
+  codice: string
+  descrizione: string
+  tipo: TipoArticolo
+  unitaMisura: string
+  famiglia?: string | null
+  livello: number
+  lordo: number
+  /** null per fantasmi e fittizi */
+  giacenza?: number | null
+  impegnato?: number | null
+  scorta?: number | null
+  disponibile?: number | null
+  netto: number
+  lotto?: number | null
+  ordineSuggerito?: number | null
+  azione: AzioneCodice
+  leadTimeGiorni: number
+  fornitoreId?: Id | null
+  fornitoreNome?: string | null
+}
+
+export interface PianoFabbisogni {
+  depositoId?: Id | null
+  netto: boolean
+  righe: FabbisognoPiano[]
 }
 
 export interface Fabbisogno {
@@ -463,6 +694,8 @@ export interface OrdineProduzioneSintesi {
   stato: StatoOrdineProduzione
   costoStandard?: number | null
   costoUnitario?: number | null
+  /** Scelte di configurazione leggibili (null se la distinta non è configurabile) */
+  configurazione?: string | null
 }
 
 /** Materiale dell'ordine (unità base). giacenza: del deposito dell'ordine, solo in bozza. */

@@ -22,6 +22,7 @@ export const MENU: { gruppo: string; voci: VoceMenu[] }[] = [
     voci: [
       { percorso: '/distinte-base', etichetta: 'Distinta base', modulo: 'DISTINTA_BASE' },
       { percorso: '/produzione', etichetta: 'Ordini di produzione', modulo: 'PRODUZIONE' },
+      { percorso: '/piano-fabbisogni', etichetta: 'Piano fabbisogni', modulo: 'DISTINTA_BASE' },
       { percorso: '/processi', etichetta: 'Processi', modulo: 'PROCESSI' },
     ],
   },

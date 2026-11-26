@@ -12,6 +12,7 @@ import ElencoDdt, { DdtEditor } from './pages/Ddt'
 import Dashboard from './pages/Dashboard'
 import DistintaDettaglio from './pages/DistintaDettaglio'
 import OrdiniProduzione, { OrdineProduzioneDettaglio } from './pages/OrdiniProduzione'
+import PianoFabbisogni from './pages/PianoFabbisogni'
 import UnitaMisura from './pages/UnitaMisura'
 import DistinteBase from './pages/DistinteBase'
 import FatturaEditor from './pages/FatturaEditor'
@@ -53,6 +54,7 @@ function Gestionale() {
             <Route path="soggetti" element={<Protetta modulo="CLIENTI_FORNITORI"><Soggetti /></Protetta>} />
             <Route path="distinte-base" element={<Protetta modulo="DISTINTA_BASE"><DistinteBase /></Protetta>} />
             <Route path="distinte-base/:id" element={<Protetta modulo="DISTINTA_BASE"><DistintaDettaglio /></Protetta>} />
+            <Route path="piano-fabbisogni" element={<Protetta modulo="DISTINTA_BASE"><PianoFabbisogni /></Protetta>} />
             <Route path="produzione" element={<Protetta modulo="PRODUZIONE"><OrdiniProduzione /></Protetta>} />
             <Route path="produzione/:id" element={<Protetta modulo="PRODUZIONE"><OrdineProduzioneDettaglio /></Protetta>} />
             <Route path="processi" element={<Protetta modulo="PROCESSI"><Processi /></Protetta>} />

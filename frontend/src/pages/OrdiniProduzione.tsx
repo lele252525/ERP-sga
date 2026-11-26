@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
-import type { Deposito, DistintaSintesi, OrdineProduzione, OrdineProduzioneSintesi, StatoOrdineProduzione } from '../api/types'
+import type { Deposito, DistintaSintesi, OpzioniConfigurazione, OrdineProduzione, OrdineProduzioneSintesi, StatoOrdineProduzione } from '../api/types'
+import { Questionario } from './Configuratore'
+import { haDomande, richiesta, SCELTE_VUOTE, type Scelte } from '../utils/configurazione'
 import { Alert, Badge, CampoNumero, Empty, Field, Icona, Loading, Modal, PageHeader } from '../components/ui'
 import { usePuoScrivere, useTenant } from '../context/TenantContext'
 import { data, dataOra, etichetta, euro, num, oggi } from '../utils/format'
@@ -71,7 +73,10 @@ export default function OrdiniProduzione() {
                   <tr key={o.id} className="clickable" onClick={() => navigate(`/produzione/${o.id}`)}>
                     <td><strong>{o.numero}</strong></td>
                     <td>{data(o.data)}</td>
-                    <td>{o.articoloCodice} — {o.articoloDescrizione}</td>
+                    <td>
+                      {o.articoloCodice} — {o.articoloDescrizione}
+                      {o.configurazione && <div className="muted" style={{ fontSize: '0.75rem' }}>{o.configurazione}</div>}
+                    </td>
                     <td>v{o.distintaVersione}</td>
                     <td className="num">{num(o.quantita)} {o.unitaMisura}</td>
                     <td>{o.depositoCodice}</td>
@@ -94,9 +99,17 @@ function NuovoOrdine({ onClose, onCreato }: { onClose: () => void; onCreato: (id
   const distinte = useApi(() => api.get<DistintaSintesi[]>('/distinte-base'))
   const depositi = useApi(() => api.get<Deposito[]>('/magazzino/depositi'))
   const [o, setO] = useState({ distintaId: '', quantita: 0, depositoId: '', data: '', note: '' })
+  const [scelte, setScelte] = useState<Scelte>(SCELTE_VUOTE)
   const { occupato, errore, esegui } = useInvio()
-  // Si produce solo dalla versione attiva (rilasciata) di una distinta
-  const attive = (distinte.data ?? []).filter((d) => (d.stato ?? (d.attiva ? 'RILASCIATA' : 'BOZZA')) === 'RILASCIATA')
+  // Si produce solo dalla versione attiva (rilasciata) di una distinta; i codici fittizi non si producono
+  const attive = (distinte.data ?? []).filter((d) => (d.stato ?? (d.attiva ? 'RILASCIATA' : 'BOZZA')) === 'RILASCIATA' && !d.pianificazione)
+  const scelta = attive.find((d) => String(d.id) === o.distintaId)
+  // Distinta configurabile: si chiedono varianti, accessori e parametri
+  const opzioni = useApi<OpzioniConfigurazione | null>(
+    () => (scelta?.configurabile ? api.get<OpzioniConfigurazione>(`/distinte-base/${scelta.id}/opzioni`) : Promise.resolve(null)),
+    [scelta?.id, scelta?.configurabile],
+  )
+  const domande = scelta?.configurabile && opzioni.data && haDomande(opzioni.data) ? opzioni.data : null
 
   const crea = () =>
     esegui(async () => {
@@ -106,19 +119,20 @@ function NuovoOrdine({ onClose, onCreato }: { onClose: () => void; onCreato: (id
         depositoId: o.depositoId ? Number(o.depositoId) : null,
         data: o.data || null,
         note: o.note || null,
+        configurazione: domande ? richiesta(domande, scelte) : null,
       })
       onCreato(creato.id)
     })
 
   return (
-    <Modal title="Nuovo ordine di produzione" onClose={onClose}>
+    <Modal title="Nuovo ordine di produzione" onClose={onClose} wide={!!domande}>
       {errore && <Alert>{errore}</Alert>}
       {distinte.error && <Alert>{distinte.error}</Alert>}
       <div className="grid grid-2">
         <Field label="Distinta base *" campo="distintaId">
-          <select value={o.distintaId} onChange={(e) => setO({ ...o, distintaId: e.target.value })} autoFocus>
+          <select value={o.distintaId} onChange={(e) => { setO({ ...o, distintaId: e.target.value }); setScelte(SCELTE_VUOTE) }} autoFocus>
             <option value="">Seleziona…</option>
-            {attive.map((d) => <option key={d.id} value={d.id}>{d.articoloCodice} — {d.articoloDescrizione} (v{d.versione})</option>)}
+            {attive.map((d) => <option key={d.id} value={d.id}>{d.articoloCodice} — {d.articoloDescrizione} (v{d.versione}){d.configurabile ? ' — configurabile' : ''}</option>)}
           </select>
         </Field>
         <Field label="Quantità da produrre *" campo="quantita">
@@ -137,6 +151,17 @@ function NuovoOrdine({ onClose, onCreato }: { onClose: () => void; onCreato: (id
       <Field label="Note" style={{ marginTop: 12 }}>
         <input value={o.note} maxLength={500} onChange={(e) => setO({ ...o, note: e.target.value })} />
       </Field>
+      {scelta?.configurabile && opzioni.error && <Alert>{opzioni.error}</Alert>}
+      {domande && scelta && (
+        <div style={{ marginTop: 16 }}>
+          <h3 style={{ marginTop: 0 }}>Configurazione</h3>
+          <Questionario opzioni={domande} scelte={scelte} onChange={setScelte} codiceRadice={scelta.articoloCodice} />
+          <p className="muted" style={{ fontSize: '0.8rem' }}>
+            Sono proposte le scelte predefinite della distinta. L'ordine copia solo i materiali delle scelte fatte e le conserva anche se
+            cambi la quantità.
+          </p>
+        </div>
+      )}
       <p className="muted" style={{ fontSize: '0.8rem' }}>
         Si usa la versione attiva della distinta. L'ordine nasce in bozza: impegna i componenti nel deposito senza muovere il
         magazzino; i movimenti si registrano con la conferma.
@@ -293,6 +318,11 @@ export function OrdineProduzioneDettaglio() {
             <input value={m.note} maxLength={500} onChange={(e) => cambia({ note: e.target.value })} />
           </Field>
         </fieldset>
+        {ordine.configurazione && (
+          <p style={{ marginBottom: 0 }} title="Scelte fatte alla creazione dell'ordine: non cambiano con la quantità">
+            <span className="muted">Configurazione:</span> <strong>{ordine.configurazione}</strong>
+          </p>
+        )}
         {bozza && m.quantita !== ordine.quantita && (
           <p className="muted" style={{ fontSize: '0.8rem' }}>Salvando con la nuova quantità le quantità previste si ricalcolano dalla distinta.</p>
         )}
