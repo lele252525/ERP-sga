@@ -13,6 +13,7 @@ export const MENU: { gruppo: string; voci: VoceMenu[] }[] = [
     gruppo: 'Anagrafiche',
     voci: [
       { percorso: '/articoli', etichetta: 'Articoli', modulo: 'ARTICOLI' },
+      { percorso: '/categorie-articoli', etichetta: 'Categorie articoli', modulo: 'ARTICOLI' },
       { percorso: '/unita-misura', etichetta: 'Unità di misura', modulo: 'ARTICOLI' },
       { percorso: '/soggetti', etichetta: 'Clienti e fornitori', modulo: 'CLIENTI_FORNITORI' },
     ],

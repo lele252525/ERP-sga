@@ -23,10 +23,11 @@ Il backend (Spring Boot) deve girare su `localhost:8080`: la configurazione è i
 | `src/api/types.ts` | Tipi TypeScript, specchio dei DTO del backend: vanno aggiornati quando cambia un DTO |
 | `src/context/TenantContext.tsx` | Azienda (tenant) selezionata in alto a destra. Cambiandola le pagine si ricaricano |
 | `src/components/` | `Layout` (menu e barra) e i componenti base in `ui.tsx` (Modal, Tabs, Field, Alert, Badge…) |
-| `src/pages/` | Una pagina per modulo: articoli, unità di misura, clienti/fornitori, distinta base (con configuratore, riepilogo, livelli e distinte uguali), ordini di produzione, piano fabbisogni, processi, magazzino, offerte, ordini clienti, DDT, fatture, prima nota, contabilità, impostazioni, utenti e registro attività, più login e cambio password |
+| `src/pages/` | Una pagina per modulo: articoli, categorie articoli (albero), unità di misura, clienti/fornitori, distinta base (con configuratore, riepilogo, livelli e distinte uguali), ordini di produzione, piano fabbisogni, processi, magazzino, offerte, ordini clienti, DDT, fatture, prima nota, contabilità, impostazioni, utenti e registro attività, più login e cambio password |
 | `src/components/Vendite.tsx` | Parti comuni dei documenti di vendita: editor delle righe, totali, stati |
+| `src/components/Categorie.tsx` | Filtro per categoria degli elenchi (con tutto il ramo e "Senza categoria") e scelta della categoria nella scheda articolo |
 | `src/utils/moduli.ts` | Menu e modulo di permesso di ogni pagina (un solo punto per menu e pagine protette) |
-| `src/utils/` | Formattazione (`format.ts`), hook comuni (`useApi.ts`), etichette dei campi (`campi.ts`), unità ammesse per articolo (`unita.ts`), scelte del configuratore (`configurazione.ts`), tema (`tema.ts`) |
+| `src/utils/` | Formattazione (`format.ts`), hook comuni (`useApi.ts`), etichette dei campi (`campi.ts`), unità ammesse per articolo (`unita.ts`), scelte del configuratore (`configurazione.ts`), albero e filtri delle categorie (`categorie.ts`), tema (`tema.ts`) |
 | `src/pages/Configuratore.tsx` | Questionario del configuratore (varianti, accessori, parametri), usato dalla distinta e dal nuovo ordine di produzione |
 
 ## Convenzioni

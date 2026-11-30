@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
-import type { AnalisiCosti, AnalisiFabbisogni, AnalisiTempi, Articolo, Configurato, ConversioneUnita, ConversioniArticolo, Lavorazione, Deposito, Distinta, DistintaFase, DistintaRiga, DistintaSintesi, EsitoProduzione, Esplosione, Fabbisogno, NodoEsplosione, OpzioniConfigurazione, OrdineProduzione, ParametroDistinta, PoliticaCosto, Processo, Riepilogo, StatoDistinta, Tenant, VincoloDistinta, VistaDistinta } from '../api/types'
+import type { AnalisiCosti, AnalisiFabbisogni, AnalisiTempi, Articolo, Configurato, ConversioneUnita, CostoCategoria, ConversioniArticolo, Lavorazione, Deposito, Distinta, DistintaFase, DistintaRiga, DistintaSintesi, EsitoProduzione, Esplosione, Fabbisogno, NodoEsplosione, OpzioniConfigurazione, OrdineProduzione, ParametroDistinta, PoliticaCosto, Processo, Riepilogo, StatoDistinta, Tenant, VincoloDistinta, VistaDistinta } from '../api/types'
 import { Alert, Badge, Empty, Field, Loading, Modal, PageHeader, Tabs, Icona, CampoNumero } from '../components/ui'
-import { dataOra, durata, euro, num, oggi } from '../utils/format'
+import { dataOra, durata, euro, num, oggi, perc } from '../utils/format'
 import { unitaAmmesse } from '../utils/unita'
 import { AzioneBadge, StatoDistintaBadge, TipoDistintaBadge } from './DistinteBase'
 import { messaggioErrore, useApi, useDebounce, useInvio } from '../utils/useApi'
@@ -429,6 +429,9 @@ function Struttura({ distinta, setDistinta, articoli, nuova, onSalva, occupato, 
                   ) : fantasma && (
                     <span title="Non è gestito a magazzino e ha una distinta attiva: in produzione si prelevano i suoi componenti e si aggiungono le sue lavorazioni"><Badge color="magenta">fantasma</Badge></span>
                   )}
+                  {r.componenteId != null && (articolo ? articolo.categoriaPercorso : r.componenteCategoria) && (
+                    <div className="muted" style={{ fontSize: '0.75rem' }}>{articolo ? articolo.categoriaPercorso : r.componenteCategoria}</div>
+                  )}
                 </td>
                 <td>
                   <CampoNumero step="0.0001" min="0" value={r.quantita} aria-label="Quantità" onChange={(v) => setRiga(i, { quantita: v })} />
@@ -827,7 +830,7 @@ function AlberoEsplosione({ radice }: { radice: NodoEsplosione }) {
         <tbody>
           {righe.map((n, i) => (
             <tr key={i} style={{ fontWeight: n.livello === 0 ? 700 : undefined }}>
-              <td className="indent" style={{ ['--livello' as string]: n.livello }}>
+              <td className="indent" style={{ ['--livello' as string]: n.livello }} title={n.categoria ? `Categoria: ${n.categoria}` : undefined}>
                 <span className="liv">{n.livello > 0 ? `${n.livello}.` : ''}</span> {n.codice} — {n.descrizione}{' '}
                 {n.fantasma && <Badge color="magenta">fantasma</Badge>}{' '}
                 {n.variante ? <Badge color="orange">{n.variante}</Badge> : n.condizionata && <Badge color="orange">accessorio</Badge>}{' '}
@@ -963,6 +966,7 @@ function RiepilogoView({ id }: { id: number }) {
                     <th className="num" title="Livello più basso a cui il codice compare in questa distinta">Liv.</th>
                     <th>Codice</th>
                     <th>Tipo</th>
+                    <th>Categoria</th>
                     <th className="num" title="Quantità totale su tutti i livelli, scarto compreso">Quantità</th>
                     <th>Azione</th>
                     <th className="num">Lead time</th>
@@ -975,6 +979,7 @@ function RiepilogoView({ id }: { id: number }) {
                       <td className="num">{c.livello}</td>
                       <td>{c.codice} — {c.descrizione}</td>
                       <td><TipoArticoloBadge tipo={c.tipo} /></td>
+                      <td className="muted">{c.categoria ?? '—'}</td>
                       <td className="num">{num(c.quantita)} {c.unitaMisura}</td>
                       <td><AzioneBadge azione={c.azione} /></td>
                       <td className="num muted">{c.leadTimeGiorni ? `${c.leadTimeGiorni} gg` : ''}</td>
@@ -1105,6 +1110,7 @@ function CostiView({ id, lotto }: { id: number; lotto: number }) {
           </div>
         )}
       </div>
+      {c?.categorie && c.categorie.length > 0 && <CostiPerCategoria categorie={c.categorie} totale={c.costoMateriali} />}
       {c && (
         <div className="grid grid-2">
           <div className="card">
@@ -1116,7 +1122,10 @@ function CostiView({ id, lotto }: { id: number; lotto: number }) {
                   <tbody>
                     {c.materiali.map((m) => (
                       <tr key={m.articoloId}>
-                        <td>{m.codice} — {m.descrizione}</td>
+                        <td>
+                          {m.codice} — {m.descrizione}
+                          {m.categoria && <div className="muted" style={{ fontSize: '0.75rem' }}>{m.categoria}</div>}
+                        </td>
                         <td className="num">{num(m.quantita)} {m.unitaMisura}</td>
                         <td className="num">{euro(m.costoUnitario)}</td>
                         <td className="num">{euro(m.costoTotale)}</td>
@@ -1155,6 +1164,58 @@ function CostiView({ id, lotto }: { id: number; lotto: number }) {
         </div>
       )}
     </>
+  )
+}
+
+/** Costo dei materiali per macro categoria, con le categorie assegnate dentro ognuna. */
+function CostiPerCategoria({ categorie, totale }: { categorie: CostoCategoria[]; totale: number }) {
+  const barra = (percentuale: number, colore: string) => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div style={{ height: 10, borderRadius: 3, background: colore, width: `${Math.min(100, percentuale)}%`, minWidth: 4 }} />
+      <span>{perc(percentuale)}</span>
+    </div>
+  )
+  return (
+    <div className="card">
+      <h2>Materiali per categoria</h2>
+      <div className="table-wrap">
+        <table className="tree">
+          <thead>
+            <tr>
+              <th>Categoria</th>
+              <th className="num" title="Materiali d'acquisto diversi">Materiali</th>
+              <th className="num">Costo</th>
+              <th style={{ width: '35%' }} title="Quota sul costo dei materiali">Quota</th>
+            </tr>
+          </thead>
+          <tbody>
+            {categorie.map((m) => (
+              <Fragment key={m.categoriaId ?? 'senza'}>
+                <tr style={{ fontWeight: 600 }}>
+                  <td>{m.categoriaId == null ? <span className="muted">{m.descrizione}</span> : m.descrizione}</td>
+                  <td className="num">{m.numeroMateriali}</td>
+                  <td className="num">{euro(m.costo)}</td>
+                  <td>{barra(m.percentuale, 'var(--c-primary)')}</td>
+                </tr>
+                {m.dettaglio.filter((d) => d.categoriaId !== m.categoriaId || m.dettaglio.length > 1).map((d) => (
+                  <tr key={`${m.categoriaId}-${d.categoriaId}`}>
+                    <td className="indent" style={{ ['--livello' as string]: 1 }}>{d.categoriaId === m.categoriaId ? <span className="muted">direttamente in {m.descrizione}</span> : d.descrizione.split(' › ').slice(1).join(' › ')}</td>
+                    <td className="num muted">{d.numeroMateriali}</td>
+                    <td className="num muted">{euro(d.costo)}</td>
+                    <td className="muted">{barra(d.percentuale, 'var(--c-muted)')}</td>
+                  </tr>
+                ))}
+              </Fragment>
+            ))}
+          </tbody>
+          <tfoot><tr><td colSpan={2}>Totale materiali</td><td className="num">{euro(totale)}</td><td></td></tr></tfoot>
+        </table>
+      </div>
+      <p className="muted" style={{ fontSize: '0.8rem' }}>
+        Costo dei materiali d'acquisto di tutti i livelli raggruppato per macro categoria e, sotto, per la categoria assegnata
+        all'articolo. Le quote sono sul costo dei materiali. La categoria si assegna nella scheda dell'articolo.
+      </p>
+    </div>
   )
 }
 

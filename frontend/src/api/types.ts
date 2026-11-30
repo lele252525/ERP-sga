@@ -111,6 +111,68 @@ export interface Articolo {
   fornitoreId?: Id | null
   /** Sola lettura */
   fornitoreNome?: string | null
+  /** Categoria di qualsiasi livello; null = senza categoria (anche nel PUT: rimandare sempre il valore letto) */
+  categoriaId?: Id | null
+  /** Sola lettura: "Materie prime › Legno" */
+  categoriaPercorso?: string | null
+  macroCategoriaId?: Id | null
+  macroCategoria?: string | null
+}
+
+/** Nodo dell'albero delle categorie articoli: livello 1 = macro categoria, fino a 5 livelli */
+export interface CategoriaArticolo {
+  id: Id
+  codice: string
+  descrizione: string
+  padreId: Id | null
+  livello: number
+  ordine: number
+  attiva: boolean
+  /** Attiva lei e tutte quelle sopra: si può assegnare agli articoli */
+  usabile: boolean
+  note?: string | null
+  /** Articoli assegnati direttamente / in tutto il ramo */
+  numeroArticoli: number
+  numeroArticoliTotali: number
+  figli: CategoriaArticolo[]
+}
+
+/** Voce dell'elenco piatto (in ordine di albero) per le tendine */
+export interface VoceCategoria {
+  id: Id
+  codice: string
+  descrizione: string
+  padreId: Id | null
+  livello: number
+  percorso: string
+  macroCategoriaId: Id
+  attiva: boolean
+  usabile: boolean
+}
+
+/** Scrittura di una categoria: padreId null = macro categoria; cambiando padreId si sposta tutto il ramo */
+export interface CategoriaModifica {
+  id?: Id
+  codice: string
+  descrizione: string
+  padreId: Id | null
+  /** 0-9999, ordine tra fratelli (a parità vale il codice) */
+  ordine: number
+  attiva: boolean
+  note?: string | null
+}
+
+/** Voce dei costi per categoria: macro categorie (dettaglio = categorie assegnate, descrizione = percorso) */
+export interface CostoCategoria {
+  /** null = "Senza categoria" */
+  categoriaId: Id | null
+  codice?: string | null
+  descrizione: string
+  numeroMateriali: number
+  costo: number
+  /** Sul costo dei materiali */
+  percentuale: number
+  dettaglio: CostoCategoria[]
 }
 
 export type TipoSoggetto = 'CLIENTE' | 'FORNITORE' | 'CLIENTE_FORNITORE'
@@ -156,6 +218,10 @@ export interface DistintaSintesi {
   pianificazione?: boolean
   /** Ha varianti, accessori facoltativi o parametri */
   configurabile?: boolean
+  /** Categoria dell'articolo (percorso) */
+  categoriaId?: Id | null
+  categoria?: string | null
+  macroCategoriaId?: Id | null
 }
 
 /** Distinta combinata: la riga vale per entrambe le viste, solo per la tecnica o solo per la produzione */
@@ -217,6 +283,9 @@ export interface DistintaRiga {
   parametro?: string | null
   /** Sola lettura: componente non gestito a magazzino con distinta attiva */
   fantasma?: boolean
+  /** Sola lettura: categoria del componente (percorso) */
+  componenteCategoriaId?: Id | null
+  componenteCategoria?: string | null
 }
 
 /** Fase del ciclo di lavorazione. Tempi in minuti: attrezzaggio per lotto, ciclo per pezzo. DistintaBaseDto.Fase */
@@ -297,6 +366,8 @@ export interface NodoEsplosione {
   leadTimeGiorni?: number
   /** Giorni prima della consegna in cui avviare o ordinare il codice */
   inizioGiorni?: number
+  categoriaId?: Id | null
+  categoria?: string | null
 }
 
 /** Fase calcolata per una quantità (righe delle tab Costi e Tempi). Tempi in minuti, costi in euro. */
@@ -332,6 +403,10 @@ export interface VoceMateriale {
   quantita: number
   costoUnitario: number
   costoTotale: number
+  categoriaId?: Id | null
+  categoria?: string | null
+  macroCategoriaId?: Id | null
+  macroCategoria?: string | null
 }
 
 export interface AnalisiCosti {
@@ -346,6 +421,8 @@ export interface AnalisiCosti {
   costoUnitario: number
   materiali: VoceMateriale[]
   lavorazioni: Lavorazione[]
+  /** Costo dei materiali per macro categoria, ordinate per costo; "Senza categoria" in fondo */
+  categorie?: CostoCategoria[]
 }
 
 /** Tempi per reparto (reparto null = processi senza reparto). Minuti. */
@@ -395,6 +472,8 @@ export interface VoceRiepilogo {
   azione: AzioneCodice
   leadTimeGiorni: number
   inizioGiorni: number
+  categoriaId?: Id | null
+  categoria?: string | null
 }
 
 /** Esplosione riepilogativa: ogni codice una volta, con quantità totale e livello più basso */
@@ -528,6 +607,8 @@ export interface FabbisognoPiano {
   leadTimeGiorni: number
   fornitoreId?: Id | null
   fornitoreNome?: string | null
+  categoriaId?: Id | null
+  categoria?: string | null
 }
 
 export interface PianoFabbisogni {

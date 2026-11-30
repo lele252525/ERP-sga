@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api/client'
-import type { AzioneCodice, DistintaSintesi, GruppoDuplicati, LivelloArticolo, StatoDistinta } from '../api/types'
+import type { AzioneCodice, DistintaSintesi, GruppoDuplicati, LivelloArticolo, StatoDistinta, VoceCategoria } from '../api/types'
 import { Alert, Badge, Empty, Field, Loading, PageHeader, Tabs } from '../components/ui'
 import { usePuoScrivere } from '../context/TenantContext'
 import { useApi } from '../utils/useApi'
 import { TipoArticoloBadge } from './Articoli'
+import { FiltroCategoria } from '../components/Categorie'
+import { parametriCategoria } from '../utils/categorie'
 
 const STATI_DISTINTA: Record<StatoDistinta, [string, string]> = {
   BOZZA: ['orange', 'bozza'],
@@ -76,11 +78,16 @@ export default function DistinteBase() {
 
 function ElencoDistinte() {
   const navigate = useNavigate()
-  const { data, error, loading } = useApi(() => api.get<DistintaSintesi[]>('/distinte-base'))
+  const [categoria, setCategoria] = useState('')
+  const categorie = useApi(() => api.get<VoceCategoria[]>('/categorie-articoli/elenco'))
+  const { data, error, loading } = useApi(() => api.get<DistintaSintesi[]>('/distinte-base', parametriCategoria(categoria)), [categoria])
   return (
     <div className="card">
+      <div className="filters">
+        <FiltroCategoria value={categoria} onChange={setCategoria} elenco={categorie.data ?? []} />
+      </div>
       {error && <Alert>{error}</Alert>}
-      {loading ? (
+      {loading && !data ? (
         <Loading />
       ) : data && data.length > 0 ? (
         <div className="table-wrap">
@@ -90,6 +97,7 @@ function ElencoDistinte() {
                 <th>Articolo</th>
                 <th>Descrizione</th>
                 <th>Tipo</th>
+                <th>Categoria</th>
                 <th>Versione</th>
                 <th className="num">Componenti</th>
                 <th className="num">Fasi</th>
@@ -102,6 +110,7 @@ function ElencoDistinte() {
                   <td><strong>{d.articoloCodice}</strong></td>
                   <td>{d.articoloDescrizione}{d.descrizione && <div className="muted">{d.descrizione}</div>}</td>
                   <td><TipoArticoloBadge tipo={d.articoloTipo} /></td>
+                  <td className="muted">{d.categoria ?? '—'}</td>
                   <td>v{d.versione}</td>
                   <td className="num">{d.numeroComponenti}</td>
                   <td className="num">{d.numeroFasi || <span className="muted">—</span>}</td>
@@ -112,7 +121,7 @@ function ElencoDistinte() {
           </table>
         </div>
       ) : (
-        <Empty>Nessuna distinta base definita</Empty>
+        <Empty>{categoria ? 'Nessuna distinta base in questa categoria' : 'Nessuna distinta base definita'}</Empty>
       )}
     </div>
   )

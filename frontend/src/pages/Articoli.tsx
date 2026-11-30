@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
-import { Link } from 'react-router'
-import type { AnalisiEliminazione, Articolo, ConversioneArticolo, ConversioniArticolo, Impiego, Implosione, Soggetto, TipoArticolo, UnitaMisura } from '../api/types'
+import { Link, useSearchParams } from 'react-router'
+import type { AnalisiEliminazione, Articolo, ConversioneArticolo, ConversioniArticolo, Impiego, Implosione, Soggetto, TipoArticolo, UnitaMisura, VoceCategoria } from '../api/types'
 import { Alert, Badge, Empty, Field, Loading, Modal, PageHeader, CampoNumero, Icona, Tabs } from '../components/ui'
 import { StatoDistintaBadge } from './DistinteBase'
+import { FiltroCategoria, SceltaCategoria } from '../components/Categorie'
+import { parametriCategoria } from '../utils/categorie'
 import { usePuoScrivere, useTenant } from '../context/TenantContext'
 import { etichetta, euro, num, perc } from '../utils/format'
 import { useApi, useDebounce, useInvio } from '../utils/useApi'
@@ -45,6 +47,7 @@ const nuovo = (): Articolo => ({
   leadTimeGiorni: 0,
   lottoRiordino: 0,
   fornitoreId: null,
+  categoriaId: null,
 })
 
 export default function Articoli() {
@@ -54,7 +57,12 @@ export default function Articoli() {
   const [q, setQ] = useState('')
   const [tipo, setTipo] = useState('')
   const qFiltro = useDebounce(q)
-  const { data, error, loading, reload } = useApi(() => api.get<Articolo[]>('/articoli', { q: qFiltro, tipo }), [qFiltro, tipo])
+  // Categoria nell'indirizzo (?categoria=id o senza): ci si arriva anche dalla pagina Categorie articoli
+  const [parametri, setParametri] = useSearchParams()
+  const categoria = parametri.get('categoria') ?? ''
+  const setCategoria = (v: string) => setParametri(v ? { categoria: v } : {}, { replace: true })
+  const categorie = useApi(() => api.get<VoceCategoria[]>('/categorie-articoli/elenco'))
+  const { data, error, loading, reload } = useApi(() => api.get<Articolo[]>('/articoli', { q: qFiltro, tipo, ...parametriCategoria(categoria) }), [qFiltro, tipo, categoria])
   const [modifica, setModifica] = useState<Articolo | null>(null)
   const [doveUsato, setDoveUsato] = useState<Articolo | null>(null)
   // Famiglie già usate: proposte nel campo Famiglia della scheda
@@ -83,6 +91,7 @@ export default function Articoli() {
               ))}
             </select>
           </Field>
+          <FiltroCategoria value={categoria} onChange={setCategoria} elenco={categorie.data ?? []} />
         </div>
         {error && <Alert>{error}</Alert>}
         {loading && !data ? (
@@ -109,7 +118,9 @@ export default function Articoli() {
                     <td><strong>{a.codice}</strong></td>
                     <td>
                       {a.descrizione} {!a.attivo && <Badge>disattivo</Badge>}
-                      {a.famiglia && <div className="muted" style={{ fontSize: '0.75rem' }}>famiglia {a.famiglia}</div>}
+                      {(a.categoriaPercorso || a.famiglia) && (
+                        <div className="muted" style={{ fontSize: '0.75rem' }}>{[a.categoriaPercorso, a.famiglia && `famiglia ${a.famiglia}`].filter(Boolean).join(' · ')}</div>
+                      )}
                     </td>
                     <td><TipoArticoloBadge tipo={a.tipo} /></td>
                     <td>{a.unitaMisura}</td>
@@ -138,6 +149,7 @@ export default function Articoli() {
         <ArticoloForm
           articolo={modifica}
           famiglie={famiglie}
+          categorie={categorie.data ?? []}
           onClose={() => setModifica(null)}
           onSaved={() => {
             setModifica(null)
@@ -303,7 +315,13 @@ function EliminazioneView({ articolo }: { articolo: Articolo }) {
   )
 }
 
-function ArticoloForm({ articolo, famiglie, onClose, onSaved }: { articolo: Articolo; famiglie: string[]; onClose: () => void; onSaved: () => void }) {
+function ArticoloForm({ articolo, famiglie, categorie, onClose, onSaved }: {
+  articolo: Articolo
+  famiglie: string[]
+  categorie: VoceCategoria[]
+  onClose: () => void
+  onSaved: () => void
+}) {
   const puoScrivere = usePuoScrivere('ARTICOLI')
   const [a, setA] = useState<Articolo>(articolo)
   const { occupato, errore, esegui } = useInvio()
@@ -420,7 +438,8 @@ function ArticoloForm({ articolo, famiglie, onClose, onSaved }: { articolo: Arti
           Attivo
         </label>
       </div>
-      <div className="grid grid-4" style={{ marginTop: 12 }}>
+      <div className="grid grid-2" style={{ marginTop: 12 }}>
+        <SceltaCategoria value={a.categoriaId} onChange={(v) => set('categoriaId', v)} elenco={categorie} percorsoAttuale={articolo.categoriaPercorso} />
         <Field label="Famiglia" campo="famiglia">
           <input value={a.famiglia ?? ''} maxLength={50} list="famiglie-articoli" placeholder="es. SEDIE" onChange={(e) => set('famiglia', e.target.value)}
             title="Raggruppa codici con caratteristiche comuni" />
@@ -428,6 +447,8 @@ function ArticoloForm({ articolo, famiglie, onClose, onSaved }: { articolo: Arti
             {famiglie.map((f) => <option key={f} value={f} />)}
           </datalist>
         </Field>
+      </div>
+      <div className="grid grid-3" style={{ marginTop: 12 }}>
         <Field label="Lead time (giorni)" campo="leadTimeGiorni">
           <CampoNumero step="1" min="0" max="3650" value={a.leadTimeGiorni ?? 0} onChange={(v) => set('leadTimeGiorni', Math.round(v))}
             title="Giorni per comprare o produrre l'articolo: servono al profilo temporale della distinta" />

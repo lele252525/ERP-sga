@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { api } from '../api/client'
-import type { Articolo, AzioneCodice, Deposito, PianoFabbisogni as Piano } from '../api/types'
+import type { Articolo, AzioneCodice, Deposito, PianoFabbisogni as Piano, VoceCategoria } from '../api/types'
+import { FiltroCategoria } from '../components/Categorie'
+import { nelFiltro } from '../utils/categorie'
 import { Alert, CampoNumero, Empty, Field, Icona, PageHeader } from '../components/ui'
 import { num } from '../utils/format'
 import { useApi, useInvio } from '../utils/useApi'
@@ -35,6 +37,8 @@ export default function PianoFabbisogni() {
   const [piano, setPiano] = useState<Piano | null>(null)
   const [azione, setAzione] = useState<AzioneCodice | ''>('')
   const [q, setQ] = useState('')
+  const [categoria, setCategoria] = useState('')
+  const categorie = useApi(() => api.get<VoceCategoria[]>('/categorie-articoli/elenco'))
   const { occupato, errore, esegui } = useInvio()
   const pianificabili = (articoli.data ?? []).filter((a) => a.tipo !== 'SERVIZIO')
   const valide = domande.filter((d) => d.articoloId != null && d.quantita > 0)
@@ -56,7 +60,10 @@ export default function PianoFabbisogni() {
 
   const filtro = q.trim().toUpperCase()
   const righe = (piano?.righe ?? []).filter(
-    (r) => (!azione || r.azione === azione) && (!filtro || r.codice.toUpperCase().includes(filtro) || r.descrizione.toUpperCase().includes(filtro) || (r.famiglia ?? '').includes(filtro)),
+    (r) =>
+      (!azione || r.azione === azione) &&
+      nelFiltro(categoria, r.categoriaId, categorie.data ?? []) &&
+      (!filtro || r.codice.toUpperCase().includes(filtro) || r.descrizione.toUpperCase().includes(filtro) || (r.famiglia ?? '').includes(filtro)),
   )
   const daOrdinare = (piano?.righe ?? []).filter((r) => (r.ordineSuggerito ?? 0) > 0)
 
@@ -139,6 +146,7 @@ export default function PianoFabbisogni() {
                 {AZIONI.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
               </select>
             </Field>
+            <FiltroCategoria value={categoria} onChange={setCategoria} elenco={categorie.data ?? []} />
             <Field label="Cerca">
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Codice, descrizione o famiglia" />
             </Field>
@@ -179,7 +187,7 @@ export default function PianoFabbisogni() {
                       <td className="num">{r.livello}</td>
                       <td>
                         <strong>{r.codice}</strong>
-                        <div className="muted" style={{ fontSize: '0.75rem' }}>{r.descrizione}{r.famiglia ? ` · famiglia ${r.famiglia}` : ''}</div>
+                        <div className="muted" style={{ fontSize: '0.75rem' }}>{[r.descrizione, r.categoria, r.famiglia && `famiglia ${r.famiglia}`].filter(Boolean).join(' · ')}</div>
                       </td>
                       <td><TipoArticoloBadge tipo={r.tipo} /></td>
                       <td><AzioneBadge azione={r.azione} /></td>

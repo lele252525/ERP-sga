@@ -14,6 +14,7 @@ import DistintaDettaglio from './pages/DistintaDettaglio'
 import OrdiniProduzione, { OrdineProduzioneDettaglio } from './pages/OrdiniProduzione'
 import PianoFabbisogni from './pages/PianoFabbisogni'
 import UnitaMisura from './pages/UnitaMisura'
+import CategorieArticoli from './pages/CategorieArticoli'
 import DistinteBase from './pages/DistinteBase'
 import FatturaEditor from './pages/FatturaEditor'
 import Fatture from './pages/Fatture'
@@ -50,6 +51,7 @@ function Gestionale() {
           <Route element={<Layout />}>
             <Route index element={<Protetta modulo="DASHBOARD"><Dashboard /></Protetta>} />
             <Route path="articoli" element={<Protetta modulo="ARTICOLI"><Articoli /></Protetta>} />
+            <Route path="categorie-articoli" element={<Protetta modulo="ARTICOLI"><CategorieArticoli /></Protetta>} />
             <Route path="unita-misura" element={<Protetta modulo="ARTICOLI"><UnitaMisura /></Protetta>} />
             <Route path="soggetti" element={<Protetta modulo="CLIENTI_FORNITORI"><Soggetti /></Protetta>} />
             <Route path="distinte-base" element={<Protetta modulo="DISTINTA_BASE"><DistinteBase /></Protetta>} />
