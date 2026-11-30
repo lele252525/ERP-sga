@@ -12,6 +12,7 @@ import it.sga.distintabase.DistintaBaseDto.AnalisiCosti;
 import it.sga.distintabase.DistintaBaseDto.AnalisiFabbisogni;
 import it.sga.distintabase.DistintaBaseDto.AnalisiTempi;
 import it.sga.distintabase.DistintaBaseDto.Configurato;
+import it.sga.distintabase.DistintaBaseDto.CostoCategoria;
 import it.sga.distintabase.DistintaBaseDto.Dettaglio;
 import it.sga.distintabase.DistintaBaseDto.DomandaParametro;
 import it.sga.distintabase.DistintaBaseDto.Esplosione;
@@ -41,6 +42,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -116,11 +118,27 @@ public class DistintaBaseService {
 
     @Transactional(readOnly = true)
     public List<Sintesi> elenco() {
+        return elenco(null, false);
+    }
+
+    /**
+     * Elenco delle distinte. {@code categoriaId} filtra per categoria dell'articolo, comprese le
+     * sottocategorie; {@code senzaCategoria} mostra solo le distinte di articoli non classificati.
+     */
+    @Transactional(readOnly = true)
+    public List<Sintesi> elenco(Long categoriaId, boolean senzaCategoria) {
         return repository.elenco().stream()
-                .map(d -> new Sintesi(d.getId(), d.getArticolo().getId(), d.getArticolo().getCodice(),
-                        d.getArticolo().getDescrizione(), d.getArticolo().getTipo(), d.getVersione(),
-                        d.getDescrizione(), d.isAttiva(), d.getRighe().size(), d.getFasi().size(), d.getStato(),
-                        d.isPianificazione(), d.isConfigurabile()))
+                .filter(d -> categoriaId == null || (d.getArticolo().getCategoria() != null
+                        && d.getArticolo().getCategoria().appartieneA(categoriaId)))
+                .filter(d -> !senzaCategoria || d.getArticolo().getCategoria() == null)
+                .map(d -> {
+                    var a = d.getArticolo();
+                    var macro = a.getMacroCategoria();
+                    return new Sintesi(d.getId(), a.getId(), a.getCodice(), a.getDescrizione(), a.getTipo(),
+                            d.getVersione(), d.getDescrizione(), d.isAttiva(), d.getRighe().size(), d.getFasi().size(),
+                            d.getStato(), d.isPianificazione(), d.isConfigurabile(), a.getCategoriaId(),
+                            a.getCategoriaPercorso(), macro == null ? null : macro.getId());
+                })
                 .toList();
     }
 
@@ -556,8 +574,11 @@ public class DistintaBaseService {
                 .map(e -> {
                     var a = e.getKey();
                     var costo = costi.costo(a);
+                    var macro = a.getMacroCategoria();
                     return new VoceMateriale(a.getId(), a.getCodice(), a.getDescrizione(), a.getUnitaMisura(),
-                            quattro(e.getValue()), costo, euro(costo.multiply(e.getValue())));
+                            quattro(e.getValue()), costo, euro(costo.multiply(e.getValue())), a.getCategoriaId(),
+                            a.getCategoriaPercorso(), macro == null ? null : macro.getId(),
+                            macro == null ? null : macro.getDescrizione());
                 })
                 .sorted(Comparator.comparing(VoceMateriale::codice))
                 .toList();
@@ -565,7 +586,49 @@ public class DistintaBaseService {
         var totale = c.costoMateriali.add(lavorazioni);
         return new AnalisiCosti(distinta.getId(), q, distinta.getLottoStandard(), euro(c.costoMateriali),
                 euro(c.costoInterne), euro(c.costoEsterne), euro(lavorazioni), euro(totale),
-                quattro(c.costoUnitario), materiali, c.lavorazioni);
+                quattro(c.costoUnitario), materiali, c.lavorazioni, costiPerCategoria(c.materiali.keySet(), materiali));
+    }
+
+    /**
+     * Raggruppa il costo dei materiali per macro categoria (in ordine di costo decrescente) e, dentro
+     * ciascuna, per la categoria assegnata. I materiali senza categoria finiscono in una voce a parte.
+     */
+    static List<CostoCategoria> costiPerCategoria(Collection<Articolo> articoli, List<VoceMateriale> materiali) {
+        Map<Long, Articolo> perId = new HashMap<>();
+        articoli.forEach(a -> perId.put(a.getId(), a));
+        var totale = materiali.stream().map(VoceMateriale::costoTotale).reduce(BigDecimal.ZERO, BigDecimal::add);
+        Map<Long, List<VoceMateriale>> perMacro = new LinkedHashMap<>();
+        for (var m : materiali) {
+            perMacro.computeIfAbsent(m.macroCategoriaId(), k -> new ArrayList<>()).add(m);
+        }
+        List<CostoCategoria> voci = new ArrayList<>();
+        perMacro.forEach((macroId, voce) -> {
+            Map<Long, List<VoceMateriale>> perCategoria = new LinkedHashMap<>();
+            voce.forEach(m -> perCategoria.computeIfAbsent(m.categoriaId(), k -> new ArrayList<>()).add(m));
+            List<CostoCategoria> dettaglio = new ArrayList<>();
+            if (macroId != null) {
+                perCategoria.forEach((categoriaId, gruppo) -> {
+                    var categoria = perId.get(gruppo.getFirst().articoloId()).getCategoria();
+                    dettaglio.add(costoCategoria(categoriaId, categoria.getCodice(), categoria.getPercorso(), gruppo,
+                            totale, List.of()));
+                });
+                dettaglio.sort(Comparator.comparing(CostoCategoria::costo).reversed());
+            }
+            var macro = macroId == null ? null : perId.get(voce.getFirst().articoloId()).getMacroCategoria();
+            voci.add(costoCategoria(macroId, macro == null ? null : macro.getCodice(),
+                    macro == null ? "Senza categoria" : macro.getDescrizione(), voce, totale, dettaglio));
+        });
+        voci.sort(Comparator.comparing((CostoCategoria v) -> v.categoriaId() == null)
+                .thenComparing(CostoCategoria::costo, Comparator.reverseOrder()));
+        return voci;
+    }
+
+    private static CostoCategoria costoCategoria(Long id, String codice, String descrizione, List<VoceMateriale> gruppo,
+                                                 BigDecimal totale, List<CostoCategoria> dettaglio) {
+        var costo = gruppo.stream().map(VoceMateriale::costoTotale).reduce(BigDecimal.ZERO, BigDecimal::add);
+        var percentuale = totale.signum() == 0 ? BigDecimal.ZERO
+                : costo.multiply(BigDecimal.valueOf(100)).divide(totale, 2, RoundingMode.HALF_UP);
+        return new CostoCategoria(id, codice, descrizione, gruppo.size(), euro(costo), percentuale, dettaglio);
     }
 
     /** Tab "Tempi": contenuto di lavoro in minuti per la quantità indicata (default: lotto standard). */
@@ -739,7 +802,8 @@ public class DistintaBaseService {
             var nodo = new Nodo(articolo.getId(), articolo.getCodice(), articolo.getDescrizione(), articolo.getTipo(),
                     articolo.getUnitaMisura(), livello, perPadre, totale, costo, euro(costoTotale),
                     euro(BigDecimal.ZERO), minuti(BigDecimal.ZERO), List.of(), rigaId, false, condizionata, variante,
-                    vista, articolo.getLeadTimeGiorni(), inizio);
+                    vista, articolo.getLeadTimeGiorni(), inizio, articolo.getCategoriaId(),
+                    articolo.getCategoriaPercorso());
             return new Risultato(nodo, costo);
         }
         // Componenti (prima i livelli inferiori: le loro fasi precedono quelle del padre)
@@ -785,7 +849,8 @@ public class DistintaBaseService {
         var nodo = new Nodo(articolo.getId(), articolo.getCodice(), articolo.getDescrizione(), articolo.getTipo(),
                 articolo.getUnitaMisura(), livello, perPadre, totale, quattro(costoUnitario),
                 euro(costoUnitario.multiply(totale)), euro(costoFasi), minuti(minutiFasi), figli, rigaId, fantasma,
-                condizionata, variante, vista, articolo.getLeadTimeGiorni(), inizio);
+                condizionata, variante, vista, articolo.getLeadTimeGiorni(), inizio, articolo.getCategoriaId(),
+                articolo.getCategoriaPercorso());
         return new Risultato(nodo, costoUnitario);
     }
 
@@ -869,7 +934,7 @@ public class DistintaBaseService {
                             r.getQuantita(), r.getScartoPercentuale(), r.getNote(), costi.costo(c), haDistinta,
                             r.getFattoreConversione().stripTrailingZeros(), r.getQuantitaBase(), c.getUnitaMisura(),
                             r.getVista(), r.getVariante(), r.isOpzionale(), r.isPredefinita(), r.getParametro(),
-                            haDistinta && !c.isGestitoAMagazzino());
+                            haDistinta && !c.isGestitoAMagazzino(), c.getCategoriaId(), c.getCategoriaPercorso());
                 })
                 .toList();
         var fasi = d.getFasi().stream()

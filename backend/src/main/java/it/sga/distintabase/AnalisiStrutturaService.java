@@ -95,7 +95,7 @@ public class AnalisiStrutturaService {
         var codici = primi.values().stream()
                 .map(n -> new VoceRiepilogo(n.articoloId(), n.codice(), n.descrizione(), n.tipo(), n.unitaMisura(),
                         livelli.get(n.articoloId()), totali.get(n.articoloId()).setScale(SCALA, RoundingMode.HALF_UP),
-                        azione(n), n.leadTimeGiorni(), inizi.get(n.articoloId())))
+                        azione(n), n.leadTimeGiorni(), inizi.get(n.articoloId()), n.categoriaId(), n.categoria()))
                 .sorted(Comparator.comparingInt(VoceRiepilogo::livello).thenComparing(VoceRiepilogo::codice))
                 .toList();
         List<ProfiloLivello> profilo = new ArrayList<>();
@@ -356,7 +356,8 @@ public class AnalisiStrutturaService {
                     a.getFamiglia(), s.livello(a.getId()), l, giacenza, imp, ss, disponibile,
                     n.setScale(SCALA, RoundingMode.HALF_UP), fisico ? a.getLottoRiordino() : null, ordineSuggerito, azione,
                     a.getLeadTimeGiorni(), a.getFornitore() == null ? null : a.getFornitore().getId(),
-                    a.getFornitore() == null ? null : a.getFornitore().getNomeVisualizzato()));
+                    a.getFornitore() == null ? null : a.getFornitore().getNomeVisualizzato(),
+                    a.getCategoriaId(), a.getCategoriaPercorso()));
             if (haDistinta && daEsplodere.signum() > 0) {
                 for (var r : righeAttive.get(a.getId())) {
                     lordo.merge(r.riga().getComponente().getId(), r.quantita().multiply(daEsplodere), BigDecimal::add);

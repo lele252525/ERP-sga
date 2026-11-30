@@ -69,5 +69,24 @@ public class Articolo extends AuditedEntity {
     @JoinColumn(name = "fornitore_id")
     private Soggetto fornitore;
 
+    /** Categoria nell'albero macro categorie / categorie (facoltativa, di qualsiasi livello). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "categoria_id")
+    private CategoriaArticolo categoria;
+
     private String note;
+
+    /** Percorso della categoria (es. "Materie prime › Legno"), null se l'articolo non ha categoria. */
+    public String getCategoriaPercorso() {
+        return categoria == null ? null : categoria.getPercorso();
+    }
+
+    public Long getCategoriaId() {
+        return categoria == null ? null : categoria.getId();
+    }
+
+    /** Macro categoria del ramo della categoria, null se l'articolo non ha categoria. */
+    public CategoriaArticolo getMacroCategoria() {
+        return categoria == null ? null : categoria.getMacroCategoria();
+    }
 }

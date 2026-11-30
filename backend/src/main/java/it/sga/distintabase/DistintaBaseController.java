@@ -46,8 +46,9 @@ public class DistintaBaseController {
     }
 
     @GetMapping
-    public List<Sintesi> elenco() {
-        return service.elenco();
+    public List<Sintesi> elenco(@RequestParam(required = false) Long categoriaId,
+                                @RequestParam(defaultValue = "false") boolean senzaCategoria) {
+        return service.elenco(categoriaId, senzaCategoria);
     }
 
     @GetMapping("/{id}")

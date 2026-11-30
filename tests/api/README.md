@@ -10,6 +10,7 @@ propria, creata se manca, per non toccare i dati dell'azienda `demo`.
 | `prova-vendite.mjs` | Offerte, ordini clienti, DDT, fatture differite e immediate, evasione e impegnato |
 | `prova-correzioni.mjs` | Correzioni emerse scrivendo il manuale |
 | `prova-stampe.mjs` | Stampe PDF, logo dell'azienda, note di credito con fattura collegata |
+| `prova-categorie.mjs` | Categorie degli articoli ad albero: macro categorie, cicli, 5 livelli, spostamenti, rami disattivati, eliminazione, filtri degli articoli e delle distinte, costi per categoria, permessi, isolamento tra aziende, dati demo |
 | `prova-distinta-avanzata.mjs` | Esempi della dispensa sulla distinta base: pala da neve (esplosione, implosione, livelli, eliminazione), hamburger (piano netto), famiglia, auto per opzioni (configuratore e vincoli), fantasma, distinta combinata, lead time, distinte uguali |
 
 ```bash

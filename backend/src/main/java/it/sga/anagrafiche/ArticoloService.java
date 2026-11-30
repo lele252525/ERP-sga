@@ -20,17 +20,31 @@ public class ArticoloService {
     private final UnitaMisuraRepository unita;
     private final List<UsoArticolo> usi;
     private final SoggettoRepository soggetti;
+    private final CategoriaArticoloService categorie;
 
     public ArticoloService(ArticoloRepository repository, UnitaMisuraRepository unita, List<UsoArticolo> usi,
-                           SoggettoRepository soggetti) {
+                           SoggettoRepository soggetti, CategoriaArticoloService categorie) {
         this.repository = repository;
         this.unita = unita;
         this.usi = usi;
         this.soggetti = soggetti;
+        this.categorie = categorie;
     }
 
     @Transactional(readOnly = true)
     public List<ArticoloDto> cerca(String testo, TipoArticolo tipo, boolean soloAttivi) {
+        return cerca(testo, tipo, soloAttivi, null, false);
+    }
+
+    /**
+     * Ricerca degli articoli. {@code categoriaId} filtra la categoria e tutte le sue sottocategorie
+     * (scegliendo una macro categoria si vedono tutti gli articoli del ramo); {@code senzaCategoria}
+     * mostra solo gli articoli ancora da classificare.
+     */
+    @Transactional(readOnly = true)
+    public List<ArticoloDto> cerca(String testo, TipoArticolo tipo, boolean soloAttivi, Long categoriaId,
+                                   boolean senzaCategoria) {
+        var ramo = categoriaId == null ? null : categorie.ramo(categoriaId);
         Specification<Articolo> spec = (root, query, cb) -> {
             List<Predicate> filtri = new ArrayList<>();
             if (testo != null && !testo.isBlank()) {
@@ -43,6 +57,12 @@ public class ArticoloService {
             }
             if (soloAttivi) {
                 filtri.add(cb.isTrue(root.get("attivo")));
+            }
+            if (ramo != null) {
+                filtri.add(root.get("categoria").get("id").in(ramo));
+            }
+            if (senzaCategoria) {
+                filtri.add(cb.isNull(root.get("categoria")));
             }
             return cb.and(filtri.toArray(Predicate[]::new));
         };
@@ -60,6 +80,7 @@ public class ArticoloService {
         var articolo = new Articolo();
         dto.applyTo(articolo);
         applicaFornitore(articolo, dto.fornitoreId());
+        applicaCategoria(articolo, dto.categoriaId());
         valida(articolo);
         validaUnita(articolo);
         return ArticoloDto.from(repository.save(articolo));
@@ -73,6 +94,7 @@ public class ArticoloService {
         var gestitoPrima = articolo.isGestitoAMagazzino();
         dto.applyTo(articolo);
         applicaFornitore(articolo, dto.fornitoreId());
+        applicaCategoria(articolo, dto.categoriaId());
         valida(articolo);
         validaUnita(articolo);
         if (gestitoPrima && !articolo.isGestitoAMagazzino()) {
@@ -113,6 +135,21 @@ public class ArticoloService {
         BusinessException.check(fornitore.getTipo() != TipoSoggetto.CLIENTE,
                 fornitore.getNomeVisualizzato() + " è un cliente, non un fornitore");
         a.setFornitore(fornitore);
+    }
+
+    /** Una categoria disattivata (o sotto un ramo disattivato) resta sugli articoli che l'hanno già, ma non si assegna. */
+    private void applicaCategoria(Articolo a, Long categoriaId) {
+        if (categoriaId == null) {
+            a.setCategoria(null);
+            return;
+        }
+        if (categoriaId.equals(a.getCategoriaId())) {
+            return;
+        }
+        var categoria = categorie.trova(categoriaId);
+        BusinessException.check(categoria.isUsabile(),
+                "La categoria " + categoria.getPercorso() + " è disattivata: scegline un'altra o riattivala");
+        a.setCategoria(categoria);
     }
 
     private void validaUnita(Articolo a) {

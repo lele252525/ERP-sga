@@ -34,16 +34,27 @@ public record ArticoloDto(
         /** Fornitore abituale (soggetto fornitore). */
         Long fornitoreId,
         /** Sola lettura. */
-        String fornitoreNome
+        String fornitoreNome,
+        /** Categoria nell'albero (macro categoria o sottocategoria); null = senza categoria. */
+        Long categoriaId,
+        /** Sola lettura: es. "Materie prime › Legno". */
+        String categoriaPercorso,
+        /** Sola lettura: macro categoria del ramo. */
+        Long macroCategoriaId,
+        /** Sola lettura: descrizione della macro categoria. */
+        String macroCategoria
 ) {
 
     public static ArticoloDto from(Articolo a) {
+        var macro = a.getMacroCategoria();
         return new ArticoloDto(a.getId(), a.getCodice(), a.getDescrizione(), a.getTipo(), a.getUnitaMisura(),
                 a.getPrezzoAcquisto(), a.getPrezzoVendita(), a.getAliquotaIva(), a.getNaturaIva(),
                 a.getScortaMinima(), a.isGestitoAMagazzino(), a.isAttivo(), a.getNote(), a.getFamiglia(),
                 a.getLeadTimeGiorni(), a.getLottoRiordino(),
                 a.getFornitore() == null ? null : a.getFornitore().getId(),
-                a.getFornitore() == null ? null : a.getFornitore().getNomeVisualizzato());
+                a.getFornitore() == null ? null : a.getFornitore().getNomeVisualizzato(),
+                a.getCategoriaId(), a.getCategoriaPercorso(),
+                macro == null ? null : macro.getId(), macro == null ? null : macro.getDescrizione());
     }
 
     void applyTo(Articolo a) {

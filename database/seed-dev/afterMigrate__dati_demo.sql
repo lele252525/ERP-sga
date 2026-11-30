@@ -34,6 +34,41 @@ ON CONFLICT (tenant_id, codice) DO NOTHING;
 
 UPDATE articolo SET gestito_a_magazzino = FALSE WHERE tenant_id = 'demo' AND codice = 'SRV-MONT';
 
+-- Categorie degli articoli: macro categorie e categorie
+INSERT INTO categoria_articolo (tenant_id, codice, descrizione, ordine)
+VALUES
+    ('demo', 'MP',      'Materie prime',   10),
+    ('demo', 'SL',      'Semilavorati',    20),
+    ('demo', 'PF',      'Prodotti finiti', 30),
+    ('demo', 'SERVIZI', 'Servizi',         40)
+ON CONFLICT (tenant_id, codice) DO NOTHING;
+
+INSERT INTO categoria_articolo (tenant_id, codice, descrizione, padre_id, ordine)
+SELECT 'demo', c.codice, c.descrizione, p.id, c.ordine
+FROM (VALUES
+        ('LEGNO',       'Legno',                'MP', 10),
+        ('FERRAMENTA',  'Ferramenta',           'MP', 20),
+        ('FINITURE',    'Collanti e vernici',   'MP', 30),
+        ('COMP-TAVOLO', 'Componenti per tavoli', 'SL', 10),
+        ('TAVOLI',      'Tavoli',               'PF', 10)
+     ) AS c (codice, descrizione, padre, ordine)
+JOIN categoria_articolo p ON p.tenant_id = 'demo' AND p.codice = c.padre
+ON CONFLICT (tenant_id, codice) DO NOTHING;
+
+UPDATE articolo a SET categoria_id = c.id
+FROM (VALUES
+        ('MP-LEGNO',   'LEGNO'),
+        ('MP-VITE',    'FERRAMENTA'),
+        ('MP-COLLA',   'FINITURE'),
+        ('MP-VERNICE', 'FINITURE'),
+        ('SL-GAMBA',   'COMP-TAVOLO'),
+        ('SL-PIANO',   'COMP-TAVOLO'),
+        ('PF-TAVOLO',  'TAVOLI'),
+        ('SRV-MONT',   'SERVIZI')
+     ) AS m (articolo, categoria)
+JOIN categoria_articolo c ON c.tenant_id = 'demo' AND c.codice = m.categoria
+WHERE a.tenant_id = 'demo' AND a.codice = m.articolo AND a.categoria_id IS NULL;
+
 -- Soggetti
 INSERT INTO soggetto (tenant_id, tipo, denominazione, partita_iva, codice_fiscale, indirizzo, numero_civico, cap, comune, provincia, codice_destinatario, email)
 SELECT 'demo', 'CLIENTE', 'Arredamenti Rossi S.p.A.', '12345678903', '12345678903', 'Via Garibaldi', '22', '00100', 'Roma', 'RM', 'ABC1234', 'acquisti@rossi.example'

@@ -16,7 +16,8 @@ import java.util.Optional;
 public enum Modulo {
 
     DASHBOARD("Dashboard", false, "/api/dashboard"),
-    ARTICOLI("Articoli e unità di misura", false, "/api/articoli", "/api/unita-misura"),
+    ARTICOLI("Articoli, categorie e unità di misura", false, "/api/articoli", "/api/categorie-articoli",
+            "/api/unita-misura"),
     CLIENTI_FORNITORI("Clienti e fornitori", false, "/api/soggetti"),
     PROCESSI("Processi", true, "/api/processi"),
     DISTINTA_BASE("Distinta base", true, "/api/distinte-base"),

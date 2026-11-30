@@ -30,7 +30,12 @@ public final class DistintaBaseDto {
                           /** Distinta di un codice fittizio (famiglia, prodotto medio, modulo). */
                           boolean pianificazione,
                           /** Ha varianti, accessori facoltativi o parametri. */
-                          boolean configurabile) {
+                          boolean configurabile,
+                          /** Categoria dell'articolo della distinta (null = senza categoria). */
+                          Long categoriaId,
+                          /** Percorso della categoria, es. "Prodotti finiti › Tavoli". */
+                          String categoria,
+                          Long macroCategoriaId) {
     }
 
     public record Riga(
@@ -64,7 +69,11 @@ public final class DistintaBaseDto {
             /** Codice del parametro che moltiplica la quantità. */
             @Size(max = 20) String parametro,
             /** Il componente è un fantasma: non va a magazzino, si preleva ciò che contiene (sola lettura). */
-            Boolean fantasma) {
+            Boolean fantasma,
+            /** Categoria del componente (sola lettura). */
+            Long componenteCategoriaId,
+            /** Percorso della categoria del componente (sola lettura). */
+            String componenteCategoria) {
     }
 
     /** Fase del ciclo di lavorazione. Tempi in minuti: attrezzaggio per lotto, ciclo per pezzo. */
@@ -162,7 +171,10 @@ public final class DistintaBaseDto {
                        /** Giorni di approvvigionamento o produzione del codice. */
                        int leadTimeGiorni,
                        /** Giorni prima della consegna del prodotto in cui il codice va avviato o ordinato. */
-                       int inizioGiorni) {
+                       int inizioGiorni,
+                       Long categoriaId,
+                       /** Percorso della categoria del codice. */
+                       String categoria) {
     }
 
     /**
@@ -180,7 +192,21 @@ public final class DistintaBaseDto {
 
     /** Materiale d'acquisto (foglia dell'esplosione), aggregato su tutti i livelli. */
     public record VoceMateriale(Long articoloId, String codice, String descrizione, String unitaMisura,
-                                BigDecimal quantita, BigDecimal costoUnitario, BigDecimal costoTotale) {
+                                BigDecimal quantita, BigDecimal costoUnitario, BigDecimal costoTotale,
+                                Long categoriaId,
+                                /** Percorso della categoria del materiale. */
+                                String categoria,
+                                Long macroCategoriaId,
+                                String macroCategoria) {
+    }
+
+    /**
+     * Costo dei materiali per categoria (tab "Costi"): una voce per macro categoria, con il dettaglio
+     * per la categoria assegnata ai materiali. {@code categoriaId} null = materiali senza categoria.
+     * Percentuale sul costo totale dei materiali.
+     */
+    public record CostoCategoria(Long categoriaId, String codice, String descrizione, int numeroMateriali,
+                                 BigDecimal costo, BigDecimal percentuale, List<CostoCategoria> dettaglio) {
     }
 
     /** Tab "Costi": per la quantità indicata (default: lotto standard). */
@@ -188,7 +214,9 @@ public final class DistintaBaseDto {
                                BigDecimal costoMateriali, BigDecimal costoLavorazioniInterne,
                                BigDecimal costoLavorazioniEsterne, BigDecimal costoLavorazioni,
                                BigDecimal costoTotale, BigDecimal costoUnitario,
-                               List<VoceMateriale> materiali, List<Lavorazione> lavorazioni) {
+                               List<VoceMateriale> materiali, List<Lavorazione> lavorazioni,
+                               /** Costo dei materiali raggruppato per macro categoria e categoria. */
+                               List<CostoCategoria> categorie) {
     }
 
     /** Tempi raggruppati per reparto (reparto null = processi senza reparto). */
@@ -273,7 +301,7 @@ public final class DistintaBaseDto {
     /** Codice dell'esplosione riepilogativa: quantità totale su tutti i livelli. */
     public record VoceRiepilogo(Long articoloId, String codice, String descrizione, TipoArticolo tipo,
                                 String unitaMisura, int livello, BigDecimal quantita, Azione azione,
-                                int leadTimeGiorni, int inizioGiorni) {
+                                int leadTimeGiorni, int inizioGiorni, Long categoriaId, String categoria) {
     }
 
     /** Profilo di numerosità: quanti codici diversi a ogni livello. */
@@ -339,7 +367,7 @@ public final class DistintaBaseDto {
                                   BigDecimal giacenza, BigDecimal impegnato, BigDecimal scorta,
                                   BigDecimal disponibile, BigDecimal netto, BigDecimal lotto,
                                   BigDecimal ordineSuggerito, Azione azione, int leadTimeGiorni,
-                                  Long fornitoreId, String fornitoreNome) {
+                                  Long fornitoreId, String fornitoreNome, Long categoriaId, String categoria) {
     }
 
     public record PianoFabbisogni(Long depositoId, boolean netto, List<FabbisognoPiano> righe) {

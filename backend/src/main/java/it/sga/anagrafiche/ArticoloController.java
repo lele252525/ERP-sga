@@ -28,8 +28,11 @@ public class ArticoloController {
     @GetMapping
     public List<ArticoloDto> cerca(@RequestParam(required = false) String q,
                                    @RequestParam(required = false) TipoArticolo tipo,
-                                   @RequestParam(defaultValue = "false") boolean soloAttivi) {
-        return service.cerca(q, tipo, soloAttivi);
+                                   @RequestParam(defaultValue = "false") boolean soloAttivi,
+                                   /* categoria con tutte le sue sottocategorie */
+                                   @RequestParam(required = false) Long categoriaId,
+                                   @RequestParam(defaultValue = "false") boolean senzaCategoria) {
+        return service.cerca(q, tipo, soloAttivi, categoriaId, senzaCategoria);
     }
 
     @GetMapping("/{id}")
