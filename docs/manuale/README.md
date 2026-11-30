@@ -6,12 +6,15 @@ quali controlli fa il programma per evitare errori.
 
 Ogni capitolo è dedicato a un modulo e si può leggere da solo.
 
+Per una visione d'insieme del gestionale (cosa fa, come si collegano i moduli, punti di forza e
+limiti) vedi la [presentazione del prodotto](../presentazione-sga.html).
+
 ## Indice
 
 | Capitolo | Modulo | Dove si trova nel menu |
 |---|---|---|
 | [1. Accesso e primi passi](01-accesso-e-primi-passi.md) | Accesso, cambio password, tema chiaro o scuro, scelta dell'azienda, Dashboard | Pagina di accesso · **Dashboard** |
-| [2. Articoli](02-articoli.md) | Anagrafica degli articoli, unità di misura e conversioni | **Anagrafiche › Articoli**, **Anagrafiche › Unità di misura** |
+| [2. Articoli](02-articoli.md) | Anagrafica degli articoli, categorie, unità di misura e conversioni | **Anagrafiche › Articoli**, **Anagrafiche › Categorie articoli**, **Anagrafiche › Unità di misura** |
 | [3. Clienti e fornitori](03-clienti-e-fornitori.md) | Anagrafica di clienti e fornitori | **Anagrafiche › Clienti e fornitori** |
 | [4. Processi](04-processi.md) | Lavorazioni interne ed esterne | **Produzione › Processi** |
 | [5. Distinta base e produzione](05-distinta-base-e-produzione.md) | Distinte e loro versioni, cicli, costi, tempi, distinte configurabili e configuratore, ordini di produzione, piano fabbisogni | **Produzione › Distinta base**, **Produzione › Ordini di produzione**, **Produzione › Piano fabbisogni** |

@@ -72,7 +72,7 @@ dal magazzino e carica il prodotto.
 ### Come consultare l'elenco delle distinte
 
 Apri **Produzione › Distinta base**. Per ogni distinta vedi **Articolo**, **Descrizione**, **Tipo**,
-**Versione**, il numero di **Componenti** e di **Fasi** e lo **Stato**: **bozza**, **attiva** o **obsoleta**.
+**Categoria** dell'articolo, **Versione**, il numero di **Componenti** e di **Fasi** e lo **Stato**: **bozza**, **attiva** o **obsoleta**.
 Accanto allo stato le etichette **configurabile** (distinta con varianti, accessori o parametri) e
 **pianificazione** (distinta di un codice fittizio) indicano le distinte speciali. Fai clic su una riga
 per aprirla. La pagina della distinta ha queste schede: **Struttura e ciclo**, **Esplosione**,
@@ -81,6 +81,13 @@ per aprirla. La pagina della distinta ha queste schede: **Struttura e ciclo**, *
 
 Sopra l'elenco, le schede **Livelli dei codici** e **Distinte uguali** servono all'analisi delle
 strutture (vedi più avanti).
+
+Con il campo **Categoria** sopra l'elenco filtri le distinte per categoria dell'articolo (vedi il
+capitolo 2): scegliendo una macro categoria vedi le distinte di tutti gli articoli del ramo, per
+esempio tutti i *Prodotti finiti*. **Senza categoria** mostra le distinte degli articoli non ancora
+classificati. Anche dentro la distinta compare la categoria dei componenti: nella scheda **Struttura e
+ciclo** sotto il componente, nell'**Esplosione** passando con il mouse sull'articolo, nel **Riepilogo
+e lead time** nella colonna **Categoria**, nella scheda **Costi** sotto ogni materiale.
 
 Se il tuo ruolo è di sola consultazione vedi tutte le schede, ma i campi sono bloccati e i pulsanti
 per salvare, creare versioni, eliminare e registrare la produzione non compaiono.
@@ -228,6 +235,18 @@ fasi. Non è il tempo che passa dall'inizio alla fine della produzione. Nell'ese
 attrezzaggio 20 min, lavorazione 1 h, totale 1 h 20 min, per pezzo 8 min.
 
 In entrambe le schede le fasi dei semilavorati compaiono con la dicitura *liv. N* e il loro codice.
+
+**Costi per categoria.** La scheda **Costi** raggruppa anche il costo dei materiali per **macro
+categoria**, dalla più costosa, con la percentuale sul costo totale dei materiali. Dentro ogni macro
+categoria c'è il dettaglio per categoria. Per esempio, per un tavolo: *Materie prime* 87,5% (di cui
+*Legno › Tavole* 37,5% e *Ferramenta* 50%), *Senza categoria* 12,5%. I materiali senza categoria sono
+sempre nell'ultima voce.
+
+Nella schermata è la tabella **Materiali per categoria**, tra i totali e la tabella **Materiali
+d'acquisto**: per ogni macro categoria (in grassetto) leggi i **Materiali** diversi, il **Costo** e la
+**Quota** con una barra; sotto, rientrate, le sue categorie con il percorso senza la macro categoria
+(per esempio *Legno › Tavole*). Se una parte dei materiali è assegnata direttamente alla macro
+categoria, compare la riga *direttamente in ...*.
 
 ### Come controllare i fabbisogni prima di produrre
 
@@ -421,7 +440,8 @@ Il configuratore non salva nulla: si può usare anche con un ruolo di sola consu
 4. La tabella **Profilo di numerosità** mostra con una barra quanti codici diversi ci sono a ogni
    livello.
 5. La tabella **Codici (esplosione riepilogativa)** elenca ogni codice una volta con:
-   - il livello più basso a cui compare (**Liv.**) e la **Quantità** totale di tutti i livelli;
+   - il livello più basso a cui compare (**Liv.**), la **Categoria** e la **Quantità** totale di tutti
+     i livelli;
    - l'**Azione**: **produrre**, **acquistare**, **fantasma** o **pianificazione**;
    - il **Lead time**;
    - l'**Avvio**: quanti giorni prima della consegna va ordinato o messo in produzione (per esempio
@@ -446,7 +466,7 @@ avvio e lead time cumulativo valgono 0.
 
 Per ogni codice il piano mostra:
 
-- **Liv.**, **Codice** (con descrizione e famiglia), **Tipo** e **Azione**;
+- **Liv.**, **Codice** (con descrizione, categoria e famiglia), **Tipo** e **Azione**;
 - **Lordo**: quanto serve, sommando tutti i prodotti e tutti i livelli;
 - solo nel piano netto, la disponibilità: **Giacenza**, **Impegnato**, **Scorta** e **Disponibile**
   (giacenza meno impegnato e scorta);
@@ -454,8 +474,9 @@ Per ogni codice il piano mostra:
   **Lotto** e **Ordine suggerito** (il netto arrotondato al lotto di riordino);
 - **Lead time** e **Fornitore abituale**.
 
-Sopra la tabella leggi quanti codici sono da ordinare o produrre. Con **Azione** e **Cerca** filtri
-l'elenco, per esempio solo **Da acquistare**.
+Sopra la tabella leggi quanti codici sono da ordinare o produrre. Con **Azione**, **Categoria** e
+**Cerca** filtri l'elenco, per esempio solo **Da acquistare**, o solo le *Materie prime* (una
+categoria comprende le sue sottocategorie).
 
 I semilavorati già a magazzino si usano prima di esplodere: se servono 10 semilavorati e ne hai 4, il
 programma ne fa produrre 6 e calcola i materiali solo per quei 6. Fantasmi e codici fittizi non hanno
@@ -654,4 +675,4 @@ pianificare.
 - [6. Controllo magazzino](06-magazzino.md): depositi, giacenze e movimenti di produzione.
 
 ---
-*Ultimo aggiornamento: 26 novembre 2026*
+*Ultimo aggiornamento: 27 novembre 2026*

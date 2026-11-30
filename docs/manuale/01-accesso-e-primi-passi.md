@@ -105,7 +105,7 @@ Il menu a sinistra è diviso in gruppi:
 | Gruppo | Voci |
 |---|---|
 | (in cima) | **Dashboard** |
-| **Anagrafiche** | **Articoli**, **Unità di misura**, **Clienti e fornitori** |
+| **Anagrafiche** | **Articoli**, **Categorie articoli**, **Unità di misura**, **Clienti e fornitori** |
 | **Produzione** | **Distinta base**, **Ordini di produzione**, **Piano fabbisogni**, **Processi** |
 | **Magazzino** | **Controllo magazzino** |
 | **Vendite** | **Offerte**, **Ordini clienti**, **DDT**, **Fatturazione elettronica** |
@@ -219,4 +219,4 @@ sulla Dashboard.
 - [13. Utenti e registro attività](13-utenti-e-registro-attivita.md) per sblocchi e password reimpostate
 
 ---
-*Ultimo aggiornamento: 26 novembre 2026*
+*Ultimo aggiornamento: 27 novembre 2026*

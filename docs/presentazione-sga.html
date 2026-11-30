@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SGA – Presentazione del prodotto</title>
+<style>
+:root{--bg:#eef2f5;--surface:#fff;--ink:#172b3a;--muted:#526575;--line:#dce5ea;--blue:#145b78;--teal:#13776d;--gold:#94621d;--nav:#102c3e;--soft:#e8f3f6;--edge:#8a9aa6;--shadow:0 4px 22px #18374a0a}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+a{color:var(--blue)}
+aside{position:fixed;width:258px;inset:0 auto 0 0;background:var(--nav);color:#e5eff4;padding:24px 18px;overflow:auto}
+aside h2{font-size:19px;margin:0 0 4px;color:#fff}
+aside p{font-size:12px;color:#a9c0ce;margin:0 0 20px}
+nav a{display:block;color:#d0e1e9;text-decoration:none;padding:7px 9px;border-radius:6px;font-size:13px}
+nav a:hover,nav a:focus{background:#25495c;color:#fff}
+nav .num{display:inline-block;width:22px;color:#91d6d1;font-variant-numeric:tabular-nums}
+main{margin-left:258px;max-width:1180px;padding:36px clamp(18px,4vw,60px) 60px}
+.hero{background:var(--nav);color:#fff;border-radius:16px;padding:clamp(22px,4vw,48px)}
+.eyebrow,.kicker{font-size:11px;letter-spacing:.13em;text-transform:uppercase;font-weight:700}
+.eyebrow{color:#91d6d1}
+.hero h1{font-size:clamp(30px,4.6vw,54px);line-height:1.08;margin:12px 0;letter-spacing:-.04em}
+.hero p{max-width:760px;color:#d6e5ed;font-size:17px}
+.meta{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;margin-top:18px}
+.meta span{border:1px solid #ffffff36;border-radius:6px;padding:5px 10px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:clamp(18px,3vw,32px);margin:20px 0;box-shadow:var(--shadow)}
+h2{font-size:clamp(22px,2.6vw,29px);line-height:1.2;letter-spacing:-.02em;margin:6px 0 14px}
+h3{font-size:18px;line-height:1.35;margin:24px 0 9px}
+p{margin:8px 0 13px}
+ul,ol{padding-left:22px}
+li{margin:4px 0}
+.kicker{color:var(--teal)}
+.lead{font-size:16.5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px;margin:15px 0}
+.tile{padding:16px;border:1px solid var(--line);border-radius:9px;background:#f9fbfc}
+.tile h3{margin:0 0 7px;font-size:16px}
+.tile p{margin:0;font-size:14px;color:var(--muted)}
+.note{border-left:4px solid var(--blue);background:var(--soft);padding:13px 16px;margin:16px 0;border-radius:0 7px 7px 0}
+.warn{border-left-color:var(--gold);background:#faf2e5}
+.table{overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{background:#f3f7f9;font-weight:650;white-space:nowrap}
+td.c,th.c{text-align:center}
+code{background:#f1f5f7;border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:13px}
+figure{margin:18px 0}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:13px;color:var(--muted);margin-top:8px}
+.fig-title{font-weight:650;margin:0 0 4px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;margin:10px 0}
+.flow span{border:1px solid var(--line);background:#f9fbfc;border-radius:6px;padding:3px 9px}
+.flow b{color:var(--muted);font-weight:400}
+.ok{color:var(--teal);font-weight:600}
+.todo{color:var(--muted)}
+.partial{color:var(--gold);font-weight:600}
+footer{color:var(--muted);font-size:13px;margin-top:30px}
+@media (max-width:900px){aside{position:static;width:auto}main{margin-left:0;padding:20px 16px 40px}nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}.hero h1{font-size:30px}}
+@media print{aside{display:none}main{margin:0;max-width:none;padding:0}section{box-shadow:none;break-inside:avoid-page}.hero{color:#000;background:#fff;border:1px solid var(--line)}.hero p{color:#333}.meta span{border-color:#ccc}}
+</style>
+</head>
+<body>
+
+<aside>
+  <h2>SGA</h2>
+  <p>Presentazione del prodotto</p>
+  <nav>
+    <a href="#sintesi"><span class="num">1</span>Sintesi</a>
+    <a href="#ciclo"><span class="num">2</span>Il ciclo aziendale</a>
+    <a href="#anagrafiche"><span class="num">3</span>Anagrafiche</a>
+    <a href="#distinta"><span class="num">4</span>Distinta base</a>
+    <a href="#produzione"><span class="num">5</span>Produzione e fabbisogni</a>
+    <a href="#magazzino"><span class="num">6</span>Magazzino</a>
+    <a href="#vendite"><span class="num">7</span>Vendite e DDT</a>
+    <a href="#fatturazione"><span class="num">8</span>Fatturazione e stampe</a>
+    <a href="#contabilita"><span class="num">9</span>Contabilità</a>
+    <a href="#sicurezza"><span class="num">10</span>Aziende, ruoli, sicurezza</a>
+    <a href="#architettura"><span class="num">11</span>Architettura</a>
+    <a href="#qualita"><span class="num">12</span>Qualità</a>
+    <a href="#limiti"><span class="num">13</span>Limiti e prossimi passi</a>
+    <a href="#demo"><span class="num">14</span>Percorso di demo</a>
+  </nav>
+</aside>
+
+<main>
+
+<header class="hero">
+  <div class="eyebrow">Presentazione del prodotto</div>
+  <h1>SGA – Sistema Gestionale Aziendale</h1>
+  <p>Un unico sistema per le piccole e medie aziende manifatturiere: distinta base, produzione, magazzino, vendite, fatturazione elettronica e contabilità, con i dati che passano da un modulo all'altro senza essere ridigitati.</p>
+  <div class="meta"><span>Aggiornato al 27 novembre 2026</span><span>Database alla versione V14</span><span>Manuale d'uso in 13 capitoli</span></div>
+</header>
+
+<!-- 1 -->
+<section id="sintesi">
+  <div class="kicker">1 · Sintesi</div>
+  <h2>Cos'è SGA e perché conta</h2>
+  <p class="lead">SGA copre in un unico sistema tutto il ciclo di un'azienda che produce: progettazione del prodotto, produzione, magazzino, vendite, fatturazione elettronica e contabilità. Un'offerta diventa ordine, l'ordine diventa DDT, il DDT diventa fattura, la fattura diventa scrittura contabile e liquidazione IVA.</p>
+  <div class="grid">
+    <div class="tile"><h3>1. Distinta base professionale</h3><p>Allineata alla dispensa universitaria <em>La distinta base</em>: versioni, esplosione e implosione, costi e tempi, configuratore, fantasmi, piano dei fabbisogni. È ciò che distingue SGA da un gestionale generico.</p></div>
+    <div class="tile"><h3>2. I numeri tornano sempre</h3><p>Movimenti di magazzino immutabili con storni, fatture senza buchi di numerazione, documenti confermati bloccati anche nel database, riconciliazione dei saldi.</p></div>
+    <div class="tile"><h3>3. Multi-azienda, ruoli, licenze</h3><p>Più aziende con dati isolati, cinque ruoli con permessi per modulo, moduli attivabili per azienda con scadenza, registro di ogni operazione.</p></div>
+    <div class="tile"><h3>4. Backend indipendente</h3><p>Tutta la logica è esposta come API REST documentate: nuove interfacce, app e integrazioni senza toccare il cuore del sistema.</p></div>
+    <div class="tile"><h3>5. Manuale già scritto</h3><p>Un capitolo per modulo, aggiornato a ogni modifica visibile delle schermate: <a href="manuale/README.md">docs/manuale</a>.</p></div>
+  </div>
+  <div class="note">Stato al 27/11/2026: i moduli descritti in questa guida funzionano, con interfaccia e test automatici. Restano da fare l'invio automatico allo SDI, gli acquisti strutturati, gli scadenzari e la pianificazione nel tempo: vedi <a href="#limiti">Limiti e prossimi passi</a>.</div>
+</section>
+
+<!-- 2 -->
+<section id="ciclo">
+  <div class="kicker">2 · Il ciclo aziendale</div>
+  <h2>Ogni documento nasce dal precedente</h2>
+  <p>I moduli non sono programmi separati: ogni passaggio aggiorna da solo magazzino e contabilità.</p>
+  <figure>
+    <p class="fig-title">Ogni documento nasce dal precedente e aggiorna il magazzino</p>
+    <svg viewBox="0 64 760 424" role="img" aria-label="Flusso dei dati tra i moduli di SGA" font-size="13" font-family="inherit">
+      <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a9aa6"/></marker></defs>
+      <g fill="none" stroke="#8a9aa6" stroke-width="1.25" marker-end="url(#a1)">
+        <path d="M290 104H390"/><path d="M480 132V190"/><path d="M234 310V246"/><path d="M380 310V246"/>
+        <path d="M152 338H170"/><path d="M298 338H316"/><path d="M444 338H462"/><path d="M590 338H608"/><path d="M526 366V420"/>
+      </g>
+      <g font-size="11.5" fill="#526575">
+        <text x="340" y="96" text-anchor="middle">genera</text>
+        <text x="488" y="165">consuma i componenti, carica il prodotto</text>
+        <text x="242" y="282">impegna il residuo</text>
+        <text x="388" y="282">scarica la merce</text>
+        <text x="534" y="397">file XML</text>
+      </g>
+      <g fill="none" stroke="#8a9aa6" stroke-width="1.25">
+        <rect x="110" y="76" width="180" height="56" rx="8"/><rect x="390" y="76" width="180" height="56" rx="8"/>
+        <rect x="24" y="310" width="128" height="56" rx="8"/><rect x="170" y="310" width="128" height="56" rx="8"/><rect x="316" y="310" width="128" height="56" rx="8"/><rect x="462" y="310" width="128" height="56" rx="8"/><rect x="608" y="310" width="128" height="56" rx="8"/>
+        <rect x="462" y="420" width="128" height="56" rx="8"/>
+      </g>
+      <rect x="200" y="190" width="360" height="56" rx="8" fill="#e8f3f6" stroke="#145b78" stroke-width="2"/>
+      <g text-anchor="middle" font-weight="600" fill="#172b3a">
+        <text x="200" y="100">Distinta base</text><text x="480" y="100">Ordine di produzione</text>
+        <text x="380" y="214">Magazzino</text>
+        <text x="88" y="334">Offerta</text><text x="234" y="334">Ordine cliente</text><text x="380" y="334">DDT</text><text x="526" y="334">Fattura</text><text x="672" y="334">Contabilità</text>
+        <text x="526" y="444">SDI</text>
+      </g>
+      <g text-anchor="middle" font-size="11.5" fill="#526575">
+        <text x="200" y="118">costi, tempi, fabbisogni</text><text x="480" y="118">bozza, conferma, storno</text>
+        <text x="380" y="232" fill="#172b3a">giacenze, impegni, costo medio</text>
+        <text x="88" y="352">preventivo</text><text x="234" y="352">evaso per riga</text><text x="380" y="352">trasporto</text><text x="526" y="352">FatturaPA</text><text x="672" y="352">prima nota e IVA</text>
+        <text x="526" y="462">oggi invio manuale</text>
+      </g>
+    </svg>
+    <figcaption>Produzione in alto, vendite e amministrazione in basso, magazzino al centro.</figcaption>
+  </figure>
+  <p>Il magazzino è il punto d'incontro. La produzione lo carica e lo scarica, gli ordini clienti impegnano la merce promessa, i DDT la scaricano. La fattura produce il file per lo SDI e la scrittura contabile, da cui nascono registri e liquidazione IVA.</p>
+</section>
+
+<!-- 3 -->
+<section id="anagrafiche">
+  <div class="kicker">3 · Anagrafiche</div>
+  <h2>Una base comune a tutti i moduli</h2>
+  <p>Un articolo, un cliente o un processo si inseriscono una volta e si usano ovunque. Un dato già usato in documenti o movimenti non si elimina: si disattiva, così lo storico resta integro.</p>
+
+  <h3>Articoli</h3>
+  <p>Menu Anagrafiche → Articoli. Ogni articolo ha un tipo che ne decide il ruolo:</p>
+  <div class="table"><table>
+    <thead><tr><th>Tipo</th><th>Uso</th><th>Distinta base</th><th>Giacenza</th></tr></thead>
+    <tbody>
+      <tr><td>Materia prima</td><td>Si compra e si usa per produrre</td><td>No</td><td>Sì</td></tr>
+      <tr><td>Semilavorato</td><td>Si produce e diventa componente di un altro articolo</td><td>Sì</td><td>Sì, oppure no se è un <em>fantasma</em></td></tr>
+      <tr><td>Prodotto finito</td><td>Si produce e si vende</td><td>Sì</td><td>Sì</td></tr>
+      <tr><td>Merce</td><td>Si compra e si rivende così com'è</td><td>No</td><td>Sì</td></tr>
+      <tr><td>Servizio</td><td>Prestazione (trasporto, manodopera)</td><td>No</td><td>No</td></tr>
+      <tr><td>Fittizio</td><td>Codice di pianificazione: famiglia, prodotto medio, modulo di opzioni</td><td>Sì</td><td>Mai</td></tr>
+    </tbody>
+  </table></div>
+  <p>Oltre a codice, descrizione, prezzi e aliquota IVA (con la natura N1–N7 per le operazioni senza IVA), l'articolo porta i dati per la pianificazione: famiglia, lead time in giorni, lotto di riordino, scorta minima e fornitore abituale. Dalla scheda si vede in quali distinte è usato.</p>
+
+  <h3>Categorie degli articoli</h3>
+  <p>Gli articoli si classificano in un albero per azienda: in cima le <strong>macro categorie</strong> (per esempio Materie prime, Semilavorati, Prodotti finiti), sotto le <strong>categorie</strong> e, se servono, altre sottocategorie fino a 5 livelli (per esempio Materie prime › Legno › Tavole). Scegliendo una macro categoria si vedono tutti gli articoli del ramo. Un ramo si sposta con un'operazione sola, una categoria disattivata non si assegna più e una categoria si elimina solo se è vuota. Il database impedisce che una categoria finisca sotto una sua sottocategoria.</p>
+
+  <h3>Unità di misura</h3>
+  <p>Menu Anagrafiche → Unità di misura. Ogni azienda nasce con 15 unità pronte. Esistono conversioni generali (1 kg = 1000 g) e conversioni proprie dell'articolo (1 confezione = 100 pezzi): si può comprare a confezioni e consumare a pezzi. L'unità base di un articolo non si cambia più quando ha movimenti o è in una distinta, per non falsare le quantità storiche.</p>
+
+  <h3>Clienti e fornitori</h3>
+  <p>Menu Anagrafiche → Clienti e fornitori. Società o persone fisiche, clienti, fornitori o entrambi. Il programma controlla la partita IVA italiana (cifra di controllo), il codice fiscale e il codice destinatario SDI (7 caratteri, 6 per la PA) e gestisce la PEC: sono i dati senza cui lo SDI scarta la fattura.</p>
+
+  <h3>Processi di lavorazione</h3>
+  <p>Menu Produzione → Processi. Le lavorazioni che compongono i cicli: interne, valorizzate a costo orario, oppure esterne presso terzisti, valorizzate a costo per pezzo. Ogni processo appartiene a un reparto, così si vede quanto lavoro c'è in ogni reparto per ogni prodotto.</p>
+  <p class="todo">Manuale: <a href="manuale/02-articoli.md">Articoli</a> · <a href="manuale/03-clienti-e-fornitori.md">Clienti e fornitori</a> · <a href="manuale/04-processi.md">Processi</a></p>
+</section>
+
+<!-- 4 -->
+<section id="distinta">
+  <div class="kicker">4 · Distinta base</div>
+  <h2>Di cosa è fatto un prodotto e come si fabbrica</h2>
+  <p class="lead">La distinta base elenca componenti e quantità su più livelli e il ciclo di lavorazione. Da questa sola informazione SGA ricava costi, tempi, fabbisogni di materiale e ordini di produzione.</p>
+  <p>Il 26/11/2026 il modulo è stato confrontato punto per punto con la dispensa <em>La distinta base</em> dell'Università di Parma (corso di Pianificazione, programmazione e monitoraggio del processo produttivo) e completato dove mancava. Il confronto è in <a href="progettazione/05-allineamento-dispensa-distinta.md">05-allineamento-dispensa-distinta.md</a>.</p>
+
+  <div class="note"><strong>Un esempio dai dati demo.</strong> Il tavolo in faggio è composto da un piano (4 tavole di legno, colla, vernice), da 4 gambe (mezza tavola e un po' di vernice ciascuna) e da 16 viti. Il gestionale <em>esplode</em> la struttura e calcola che per un tavolo servono 6 tavole di legno; per 50 tavoli ne servono 300, più lo scarto previsto.</div>
+
+  <h3>Versioni e ciclo di vita</h3>
+  <div class="flow"><span>Bozza</span><b>→ rilascio →</b><span>Rilasciata</span><b>→ nuova versione →</b><span>Obsoleta</span></div>
+  <p>La <strong>bozza</strong> si modifica liberamente. La versione <strong>rilasciata</strong> è quella usata in produzione: una sola per articolo, non più modificabile. La versione <strong>obsoleta</strong> resta come storico. Al rilascio il programma controlla la struttura, per esempio l'assenza di riferimenti circolari. Gli ordini di produzione restano legati alla versione usata: si sa sempre con quale distinta è stato fatto un lotto.</p>
+
+  <h3>Cosa contiene una distinta</h3>
+  <ul>
+    <li><strong>Righe</strong>: componente, quantità per unità del padre, unità di misura propria (convertita in automatico), percentuale di scarto.</li>
+    <li><strong>Ciclo di lavorazione</strong>: fasi con processo, minuti di attrezzaggio per lotto, minuti per pezzo e attrezzature necessarie.</li>
+    <li><strong>Lotto standard</strong>: la quantità tipica di produzione, su cui si ripartisce l'attrezzaggio.</li>
+  </ul>
+
+  <h3>Analisi disponibili</h3>
+  <div class="table"><table>
+    <thead><tr><th>Analisi</th><th>Domanda a cui risponde</th><th>Dove si trova</th></tr></thead>
+    <tbody>
+      <tr><td>Esplosione</td><td>Di quali componenti ho bisogno, livello per livello?</td><td>Distinta → Esplosione</td></tr>
+      <tr><td>Riepilogo e lead time</td><td>Quanto serve in totale di ogni codice? Quanto tempo passa dall'ordine dei materiali al prodotto finito?</td><td>Distinta → Riepilogo e lead time</td></tr>
+      <tr><td>Costi</td><td>Quanto costa un pezzo tra materiali, lavorazioni interne ed esterne?</td><td>Distinta → Costi</td></tr>
+      <tr><td>Costi per categoria</td><td>Quanto pesa ogni macro categoria (legno, ferramenta, finiture...) sul costo dei materiali?</td><td>Distinta → Costi</td></tr>
+      <tr><td>Tempi</td><td>Quanti minuti di lavoro servono per fase e per reparto?</td><td>Distinta → Tempi</td></tr>
+      <tr><td>Fabbisogni</td><td>Ho abbastanza materiale per produrre questa quantità?</td><td>Distinta → Fabbisogni e produzione</td></tr>
+      <tr><td>Dove usato (implosione)</td><td>Se cambia questo componente, quali prodotti sono coinvolti?</td><td>Articoli → scheda dell'articolo</td></tr>
+      <tr><td>Livelli dei codici</td><td>A quale livello sta ogni codice (low-level code)?</td><td>Distinta base → Livelli dei codici</td></tr>
+      <tr><td>Distinte uguali</td><td>Ho due codici con la stessa struttura da standardizzare?</td><td>Distinta base → Distinte uguali</td></tr>
+      <tr><td>Analisi di eliminazione</td><td>Se tolgo un prodotto, quali componenti diventano inutili e quanta giacenza resta?</td><td>Articoli → scheda dell'articolo</td></tr>
+    </tbody>
+  </table></div>
+  <p>Il costo dei materiali segue la <strong>politica di costo</strong> scelta dall'azienda: costo in anagrafica, ultimo acquisto oppure costo medio ponderato.</p>
+
+  <h3>Funzioni avanzate</h3>
+  <ul>
+    <li><strong>Configuratore di prodotto (distinta per opzioni).</strong> Un solo codice per un prodotto con molte varianti: gruppi di alternative (per esempio il colore), accessori facoltativi, parametri numerici con un intervallo (per esempio la larghezza tra 0,8 e 1,6 m) e vincoli tra le scelte ("il rosso esclude il motore 2000", "il tetto apribile richiede il cavo"). L'utente risponde a un questionario e il programma calcola i materiali. L'ordine di produzione conserva la configurazione scelta.</li>
+    <li><strong>Distinta combinata.</strong> Ogni riga vale per la vista tecnica (progettazione), per la vista di produzione o per entrambe. La produzione usa sempre la vista di produzione.</li>
+    <li><strong>Componenti fantasma.</strong> Un semilavorato che si assembla e si usa subito senza passare dal magazzino: in produzione si prelevano direttamente i suoi componenti e si aggiungono le sue lavorazioni.</li>
+    <li><strong>Codici fittizi e distinte di pianificazione.</strong> Per pianificare una famiglia di prodotti con un mix (per esempio 45% modello base e 55% modello lusso) o un prodotto medio fatto di moduli.</li>
+    <li><strong>Piano dei fabbisogni.</strong> Vedi la sezione <a href="#produzione">Produzione e fabbisogni</a>.</li>
+  </ul>
+  <p class="todo">Manuale: <a href="manuale/05-distinta-base-e-produzione.md">Distinta base e produzione</a></p>
+</section>
+
+<!-- 5 -->
+<section id="produzione">
+  <div class="kicker">5 · Produzione e piano dei fabbisogni</div>
+  <h2>Dalla distinta ai movimenti reali</h2>
+  <p>L'ordine di produzione trasforma la distinta in movimenti di magazzino e misura quanto è costato davvero produrre. Menu Produzione → Ordini di produzione.</p>
+  <ol>
+    <li><strong>Bozza.</strong> Si sceglie prodotto e quantità. Il programma prende la versione rilasciata della distinta, copia i componenti necessari (attraversando i fantasmi e applicando la configurazione, se il prodotto è configurabile) e li <strong>impegna</strong> nel deposito. Le quantità effettive si possono correggere. L'ordine riceve un numero annuale.</li>
+    <li><strong>Conferma.</strong> In un'unica operazione indivisibile scarica i componenti al costo medio e carica il prodotto finito al <strong>costo consuntivo</strong>: materiali prelevati più lavorazioni del ciclo, confrontabile con il costo standard. Se manca materiale la conferma è rifiutata e non resta nulla a metà.</li>
+    <li><strong>Storno.</strong> Un ordine confermato per errore si annulla indicando il motivo: il programma registra i movimenti opposti collegati all'originale. Un ordine confermato o stornato non si modifica più e non si elimina.</li>
+  </ol>
+  <p>Per i casi semplici c'è la <strong>produzione rapida</strong>: dalla distinta si crea e si conferma l'ordine in un solo passaggio.</p>
+  <h3>Piano dei fabbisogni</h3>
+  <p>Menu Produzione → Piano fabbisogni. Si indicano i prodotti da fare e le quantità. Il programma calcola, codice per codice e livello per livello, il fabbisogno lordo, il disponibile (giacenza meno impegnato meno scorta) e il fabbisogno netto, e propone quanto ordinare arrotondando al lotto di riordino, con il fornitore abituale. Risponde alla domanda pratica "cosa devo comprare o produrre, e quanto". Il piano è a quantità: non distribuisce ancora i fabbisogni nel tempo.</p>
+</section>
+
+<!-- 6 -->
+<section id="magazzino">
+  <div class="kicker">6 · Magazzino</div>
+  <h2>Un registro che non si può alterare</h2>
+  <p>Nessun movimento si cancella: un errore si corregge con uno <strong>storno</strong>, cioè il movimento opposto collegato all'originale. La giacenza torna giusta e resta traccia di cosa è successo e di chi l'ha fatto. Il blocco vale anche a livello di database. Menu Magazzino → Controllo magazzino.</p>
+  <div class="table"><table>
+    <thead><tr><th>Concetto</th><th>Significato</th></tr></thead>
+    <tbody>
+      <tr><td>Depositi</td><td>Più luoghi fisici (magazzino principale, secondo capannone, conto lavoro); uno è il predefinito</td></tr>
+      <tr><td>Giacenza</td><td>Carichi meno scarichi, per articolo e per deposito</td></tr>
+      <tr><td>Impegnato</td><td>Merce riservata a ordini clienti aperti e a ordini di produzione in bozza</td></tr>
+      <tr><td>Disponibile</td><td>Giacenza meno impegnato: quanto si può ancora promettere a un cliente</td></tr>
+      <tr><td>Sotto scorta</td><td>Articoli scesi sotto la scorta minima indicata in anagrafica</td></tr>
+      <tr><td>Costo medio ponderato</td><td>Ricalcolato a ogni carico; gli scarichi escono al costo medio del momento</td></tr>
+      <tr><td>Valorizzazione</td><td>Giacenza per costo medio: il valore del magazzino in ogni momento</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Movimenti automatici.</strong> DDT, fatture e ordini di produzione generano da soli i loro movimenti. Per annullarli si agisce sul documento di origine: si riapre il DDT o la fattura, si storna l'ordine di produzione.</p>
+  <p><strong>Niente giacenze negative.</strong> Uno scarico che porterebbe la giacenza sotto zero viene bloccato con un messaggio chiaro ("Giacenza insufficiente per ART01 nel deposito MAG: disponibile 5, richiesto 8"). Il controllo regge anche quando più persone scaricano lo stesso articolo nello stesso istante. Se un'azienda lo preferisce, il blocco si può disattivare.</p>
+  <p><strong>Inventario.</strong> Si inseriscono le quantità contate e il programma registra le rettifiche. Una funzione di <strong>riconciliazione</strong> confronta i saldi con la somma dei movimenti: in un sistema sano l'elenco delle differenze è vuoto.</p>
+  <p class="todo">Manuale: <a href="manuale/06-magazzino.md">Magazzino</a></p>
+</section>
+
+<!-- 7 -->
+<section id="vendite">
+  <div class="kicker">7 · Vendite</div>
+  <h2>Offerte, ordini clienti, DDT</h2>
+  <p>Il ciclo di vendita va dall'offerta alla fattura senza ridigitare una riga. Sono supportati i due flussi tipici:</p>
+  <div class="flow"><span>Offerta</span><b>→</b><span>Ordine cliente</span><b>→</b><span>DDT</span><b>→</b><span>Fattura differita</span></div>
+  <div class="flow"><span>Ordine cliente</span><b>→</b><span>Fattura immediata</span></div>
+  <p><strong>Offerte.</strong> Numerate alla creazione, con data di validità e stati bozza, inviata, accettata e rifiutata (con il motivo, utile per capire perché si perdono le trattative). Accettando un'offerta si genera l'ordine cliente con le stesse righe e gli stessi prezzi.</p>
+  <p><strong>Ordini clienti.</strong> Riferimento all'ordine d'acquisto del cliente e data di consegna, per ordine e per riga. Per ogni riga il programma tiene la quantità <strong>evasa</strong> e quella <strong>residua</strong>; lo stato (aperto, parziale, evaso) si calcola da solo. Una riga già consegnata non si toglie né si riduce sotto il consegnato: si chiude a saldo. Il residuo è impegnato a magazzino. Il <strong>portafoglio ordini</strong> elenca tutte le righe da evadere con la giacenza di ogni articolo.</p>
+  <p><strong>DDT.</strong> Si creano da uno o più ordini, anche con consegne parziali, con causale del trasporto, destinazione, vettore, porto, aspetto dei beni, colli e pesi. All'<strong>emissione</strong> il DDT riceve il numero (in ordine cronologico, senza buchi), scarica il magazzino ed evade gli ordini. Un DDT emesso e non ancora fatturato si riapre mantenendo il numero: lo scarico viene stornato.</p>
+  <p><strong>Dai documenti alla fattura.</strong> I DDT dello stesso cliente e dello stesso mese si raccolgono in una <strong>fattura differita</strong> (TD24) con i riferimenti ai DDT nell'XML e senza un secondo scarico di magazzino. Gli ordini senza DDT si fatturano con una <strong>fattura immediata</strong> sul residuo.</p>
+  <p class="todo">Manuale: <a href="manuale/07-offerte-e-ordini-clienti.md">Offerte e ordini clienti</a> · <a href="manuale/08-ddt.md">DDT</a></p>
+</section>
+
+<!-- 8 -->
+<section id="fatturazione">
+  <div class="kicker">8 · Fatturazione elettronica e stampe</div>
+  <h2>FatturaPA con numerazione, magazzino e contabilità in un colpo solo</h2>
+  <p>SGA produce fatture nel formato ufficiale FatturaPA (tracciato FPR12). Menu Vendite → Fatturazione elettronica.</p>
+  <div class="table"><table>
+    <thead><tr><th>Codice SDI</th><th>Documento</th><th>Effetto sul magazzino</th></tr></thead>
+    <tbody>
+      <tr><td>TD01</td><td>Fattura immediata, anche generata da un ordine</td><td>Scarica la merce, se l'opzione è attiva sulla fattura</td></tr>
+      <tr><td>TD24</td><td>Fattura differita che raccoglie i DDT di un mese</td><td>Nessuno: la merce è già uscita con i DDT</td></tr>
+      <tr><td>TD25</td><td>Fattura differita senza DDT</td><td>Scarica la merce, se l'opzione è attiva sulla fattura</td></tr>
+      <tr><td>TD04</td><td>Nota di credito, collegata alla fattura che rettifica</td><td>Può ricaricare la merce resa</td></tr>
+      <tr><td>TD05</td><td>Nota di debito, collegata alla fattura che rettifica</td><td>Nessuno</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Ciclo di una fattura</h3>
+  <div class="flow"><span>Bozza</span><b>→</b><span>Emessa</span><b>→</b><span>Inviata</span><b>→</b><span>Consegnata · Non consegnata · Scartata</span></div>
+  <p>All'emissione la fattura riceve il numero e il file XML, scarica il magazzino e genera la scrittura contabile. Una fattura scartata si riapre, si corregge e si riemette mantenendo il numero. Dalla fattura si registrano anche gli incassi, totali o parziali.</p>
+  <h3>Controlli che evitano scarti e sanzioni</h3>
+  <ul>
+    <li>Numerazione unica per anno, assegnata solo all'emissione e mantenuta alla riapertura: niente buchi. Si eliminano solo le bozze mai emesse.</li>
+    <li>Ordine cronologico: non si emette una fattura con data precedente a una fattura con numero inferiore.</li>
+    <li>Natura IVA obbligatoria sulle righe senza IVA; bollo virtuale da 2 euro calcolato in automatico oltre 77,47 euro di operazioni esenti.</li>
+    <li>Dati obbligatori di azienda e cliente controllati prima dell'emissione, con un messaggio che dice cosa manca.</li>
+    <li>Clienti esteri gestiti con il codice destinatario previsto per l'estero.</li>
+  </ul>
+  <div class="note warn"><strong>Invio allo SDI.</strong> Oggi il programma salva il file XML pronto e l'utente lo carica sul portale <em>Fatture e Corrispettivi</em> dell'Agenzia delle Entrate, poi registra l'esito. Il collegamento è predisposto come componente sostituibile: per l'invio automatico basta aggiungere il connettore verso un intermediario accreditato (Aruba, InfoCert o altri).</div>
+  <h3>Stampe PDF</h3>
+  <p>Il programma genera da sé i PDF di offerte (con lo spazio per l'accettazione del cliente), conferme d'ordine, DDT (senza prezzi, con dati del trasporto e firme) e copie di cortesia di fatture e note. Ogni PDF ha logo e dati dell'azienda, intestazione ripetuta su ogni pagina, "pagina x di y" e la filigrana "bozza" sui documenti non ancora emessi. Il logo si carica in Sistema → Impostazioni azienda.</p>
+  <p class="todo">Manuale: <a href="manuale/09-fatturazione-elettronica.md">Fatturazione elettronica</a> · <a href="manuale/12-impostazioni-azienda.md">Impostazioni azienda</a></p>
+</section>
+
+<!-- 9 -->
+<section id="contabilita">
+  <div class="kicker">9 · Contabilità</div>
+  <h2>Una partita doppia che si compila quasi da sola</h2>
+  <p>Le operazioni fatte negli altri moduli generano le scritture in automatico; a mano si inseriscono solo giroconti e registrazioni generiche. Menu Amministrazione.</p>
+  <div class="table"><table>
+    <thead><tr><th>Operazione</th><th>Dove si fa</th><th>Scrittura generata</th></tr></thead>
+    <tbody>
+      <tr><td>Emissione di una fattura</td><td>Fatturazione elettronica</td><td>Crediti verso clienti contro Ricavi e IVA a debito</td></tr>
+      <tr><td>Nota di credito</td><td>Fatturazione elettronica</td><td>La stessa scrittura al contrario</td></tr>
+      <tr><td>Incasso</td><td>Pulsante nella fattura</td><td>Cassa o banca contro Crediti verso clienti</td></tr>
+      <tr><td>Fattura di un fornitore</td><td>Fatture d'acquisto</td><td>Costo e IVA a credito contro Debiti verso fornitori</td></tr>
+      <tr><td>Pagamento a un fornitore</td><td>Fatture d'acquisto</td><td>Debiti verso fornitori contro cassa o banca</td></tr>
+      <tr><td>Spesa, versamento, giroconto</td><td>Prima nota</td><td>Cassa o banca contro la contropartita scelta</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Cosa si consulta</strong> (Amministrazione → Contabilità):</p>
+  <ul>
+    <li><strong>Registrazioni</strong> con protocollo annuale e controllo di quadratura (dare uguale ad avere).</li>
+    <li><strong>Piano dei conti</strong> semplificato, pronto alla creazione dell'azienda; i conti usati dalle scritture automatiche sono protetti.</li>
+    <li><strong>Bilancio di verifica</strong> con il risultato del periodo.</li>
+    <li><strong>Registri IVA</strong> vendite e acquisti.</li>
+    <li><strong>Liquidazione IVA</strong> mensile o trimestrale, con riporto del credito, soglia minima di 25,82 euro e interessi dell'1% per i trimestrali.</li>
+  </ul>
+  <p><strong>Prima nota</strong> (Amministrazione → Prima nota): movimenti di cassa e banca con il saldo progressivo. <strong>Fatture d'acquisto</strong>: registrazione delle fatture dei fornitori con il riepilogo IVA per aliquota e il residuo da pagare.</p>
+  <p>Una registrazione nata da una fattura non si cancella a mano: si riapre la fattura. La liquidazione IVA è un calcolo di supporto da verificare con il consulente (acconto di dicembre, plafond e casi particolari non sono gestiti). SGA non sostituisce il software del commercialista per il bilancio d'esercizio.</p>
+  <p class="todo">Manuale: <a href="manuale/10-prima-nota-e-fatture-acquisto.md">Prima nota e fatture d'acquisto</a> · <a href="manuale/11-contabilita.md">Contabilità</a></p>
+</section>
+
+<!-- 10 -->
+<section id="sicurezza">
+  <div class="kicker">10 · Multi-azienda, utenti, ruoli e sicurezza</div>
+  <h2>Più aziende, dati separati, permessi controllati dal server</h2>
+  <p><strong>Multi-azienda.</strong> Una sola installazione serve più aziende. Il dato di ogni azienda è isolato a livello di database: i collegamenti tra tabelle includono sempre l'azienda, quindi è impossibile collegare per errore un documento di un'azienda a un cliente di un'altra. Una nuova azienda nasce già pronta, con deposito principale, piano dei conti e unità di misura. L'utente cambia azienda dal selettore in alto a destra.</p>
+  <p><strong>Ruoli.</strong> Cinque ruoli fissi con permessi per modulo. Menu e pulsanti si adattano al ruolo, ma il controllo vero è sul server a ogni richiesta e non si aggira manipolando l'interfaccia.</p>
+  <div class="table"><table>
+    <thead><tr><th>Modulo</th><th class="c">Amministratore</th><th class="c">Amministrazione</th><th class="c">Commerciale</th><th class="c">Produzione e magazzino</th><th class="c">Sola lettura</th></tr></thead>
+    <tbody>
+      <tr><td>Articoli, processi, distinta base</td><td class="c">Modifica</td><td class="c">Consulta</td><td class="c">Consulta</td><td class="c">Modifica</td><td class="c">Consulta</td></tr>
+      <tr><td>Ordini di produzione, magazzino</td><td class="c">Modifica</td><td class="c">Consulta</td><td class="c">Consulta</td><td class="c">Modifica</td><td class="c">Consulta</td></tr>
+      <tr><td>Clienti e fornitori</td><td class="c">Modifica</td><td class="c">Modifica</td><td class="c">Modifica</td><td class="c">Consulta</td><td class="c">Consulta</td></tr>
+      <tr><td>Offerte e ordini clienti</td><td class="c">Modifica</td><td class="c">Modifica</td><td class="c">Modifica</td><td class="c">Consulta</td><td class="c">Consulta</td></tr>
+      <tr><td>DDT</td><td class="c">Modifica</td><td class="c">Modifica</td><td class="c">Modifica</td><td class="c">Modifica</td><td class="c">Consulta</td></tr>
+      <tr><td>Fatturazione elettronica</td><td class="c">Modifica</td><td class="c">Modifica</td><td class="c">Modifica</td><td class="c">—</td><td class="c">Consulta</td></tr>
+      <tr><td>Contabilità</td><td class="c">Modifica</td><td class="c">Modifica</td><td class="c">—</td><td class="c">—</td><td class="c">Consulta</td></tr>
+      <tr><td>Impostazioni azienda</td><td class="c">Modifica</td><td class="c">Consulta</td><td class="c">Consulta</td><td class="c">Consulta</td><td class="c">Consulta</td></tr>
+      <tr><td>Utenti e registro attività</td><td class="c">Modifica</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td></tr>
+    </tbody>
+  </table></div>
+  <p class="todo">— = nessun accesso. Sopra le aziende c'è il super-amministratore, che crea le aziende e gestisce gli utenti di tutte.</p>
+  <p><strong>Moduli a licenza.</strong> Per ogni azienda si decide quali moduli sono attivi e fino a quando (processi, distinta, produzione, magazzino, vendite, DDT, fatturazione, contabilità). Un modulo non attivo o scaduto sparisce dal menu ed è bloccato dal server: è la base tecnica per vendere SGA a moduli o a canone.</p>
+  <p><strong>Accesso.</strong></p>
+  <ul>
+    <li>Password di almeno 10 caratteri con lettere e cifre, salvate cifrate (BCrypt); cambio obbligatorio al primo accesso.</li>
+    <li>Blocco dell'account per 15 minuti dopo 5 tentativi errati.</li>
+    <li>Sessione che scade dopo 2 ore di inattività e comunque dopo 12 ore; nel database si conserva solo un'impronta del token di accesso.</li>
+  </ul>
+  <p><strong>Tracciabilità.</strong> Ogni dato registra chi l'ha creato e chi l'ha modificato per ultimo. Il registro attività (Sistema → Registro attività) conserva accessi, tentativi falliti e ogni operazione di modifica con il suo esito.</p>
+  <p class="todo">Manuale: <a href="manuale/01-accesso-e-primi-passi.md">Accesso e primi passi</a> · <a href="manuale/13-utenti-e-registro-attivita.md">Utenti e registro attività</a></p>
+</section>
+
+<!-- 11 -->
+<section id="architettura">
+  <div class="kicker">11 · Architettura e tecnologia</div>
+  <h2>Il backend è il cuore, l'interfaccia è sostituibile</h2>
+  <p>Tutta la logica sta nel backend e si usa solo attraverso API documentate: l'interfaccia di oggi è uno dei possibili "clienti" di queste API.</p>
+  <figure>
+    <p class="fig-title">Qualunque interfaccia usa le stesse API e le stesse regole</p>
+    <svg viewBox="0 64 760 464" role="img" aria-label="Architettura di SGA" font-size="13" font-family="inherit">
+      <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a9aa6"/></marker></defs>
+      <g fill="none" stroke="#8a9aa6" stroke-width="1.25" marker-end="url(#a2)">
+        <path d="M132 132V172"/><path d="M380 132V172"/><path d="M628 132V172"/><path d="M380 212V244"/><path d="M247 408V444"/><path d="M619 408V444"/>
+      </g>
+      <g fill="none" stroke="#8a9aa6" stroke-width="1.25">
+        <rect x="24" y="76" width="216" height="56" rx="8"/>
+        <rect x="272" y="76" width="216" height="56" rx="8" stroke-dasharray="5 4"/>
+        <rect x="520" y="76" width="216" height="56" rx="8" stroke-dasharray="5 4"/>
+        <rect x="24" y="244" width="712" height="164" rx="8"/>
+        <rect x="24" y="444" width="446" height="72" rx="8"/>
+        <rect x="502" y="444" width="234" height="72" rx="8"/>
+      </g>
+      <g fill="none" stroke="#8a9aa6" stroke-width="1">
+        <rect x="40" y="284" width="158" height="36" rx="8"/><rect x="214" y="284" width="158" height="36" rx="8"/><rect x="388" y="284" width="158" height="36" rx="8"/><rect x="562" y="284" width="158" height="36" rx="8"/>
+        <rect x="40" y="332" width="158" height="36" rx="8"/><rect x="214" y="332" width="158" height="36" rx="8"/><rect x="388" y="332" width="158" height="36" rx="8"/><rect x="562" y="332" width="158" height="36" rx="8"/>
+      </g>
+      <rect x="24" y="172" width="712" height="40" rx="8" fill="#e8f3f6" stroke="#145b78" stroke-width="2"/>
+      <g text-anchor="middle" font-weight="600" fill="#172b3a">
+        <text x="132" y="100">Interfaccia web</text><text x="380" y="100">App o schermate su misura</text><text x="628" y="100">Altri programmi</text>
+        <text x="380" y="197">API REST: contratto documentato (Swagger), accesso con token</text>
+      </g>
+      <g text-anchor="middle" font-size="11.5" fill="#526575">
+        <text x="132" y="118">quella di oggi (React)</text><text x="380" y="118">per un cliente o per il tablet</text><text x="628" y="118">integrazioni via API</text>
+      </g>
+      <g text-anchor="middle" fill="#172b3a">
+        <text x="119" y="306">Anagrafiche</text><text x="293" y="306">Distinta base</text><text x="467" y="306">Produzione</text><text x="641" y="306">Magazzino</text>
+        <text x="119" y="354">Vendite e DDT</text><text x="293" y="354">Fatturazione</text><text x="467" y="354">Contabilità</text><text x="641" y="354">Utenti e permessi</text>
+      </g>
+      <g font-weight="600" fill="#172b3a">
+        <text x="40" y="268">Backend (Java, Spring Boot): tutta la logica e le regole</text>
+        <text x="40" y="468">Database PostgreSQL</text>
+        <text x="518" y="468">SDI (Agenzia Entrate)</text>
+      </g>
+      <g font-size="11.5" fill="#526575">
+        <text x="40" y="392">permessi, licenze e regole controllati a ogni richiesta, qualunque sia l'interfaccia</text>
+        <text x="40" y="486">dati di tutte le aziende, separati per azienda</text>
+        <text x="40" y="502">vincoli di integrità e blocchi anche a questo livello</text>
+        <text x="518" y="486">connettore sostituibile</text>
+        <text x="518" y="502">oggi file XML da caricare</text>
+      </g>
+    </svg>
+    <figcaption>Riquadri tratteggiati: possibili in futuro, senza modificare il backend.</figcaption>
+  </figure>
+  <h3>Perché conta per il business</h3>
+  <ul>
+    <li><strong>Personalizzazione senza rischi.</strong> Si può rifare o adattare l'interfaccia per un cliente senza toccare le regole su magazzino, fatture e contabilità, che restano uguali e già collaudate.</li>
+    <li><strong>Integrazioni.</strong> Un e-commerce, uno strumento di analisi o un'app per il magazzino si collegano alle stesse API con gli stessi permessi.</li>
+    <li><strong>Sicurezza.</strong> Permessi e licenze sono controllati dal server a ogni richiesta: un'interfaccia modificata o un programma esterno non possono fare più di quanto il ruolo consente.</li>
+    <li><strong>Errori leggibili dalle macchine.</strong> Ogni errore ha un codice stabile, quindi un programma collegato sa reagire senza interpretare il testo.</li>
+  </ul>
+  <h3>Tecnologie</h3>
+  <p>Tutte diffuse e con licenza libera, senza costi di licenza.</p>
+  <div class="table"><table>
+    <thead><tr><th>Componente</th><th>Tecnologia</th></tr></thead>
+    <tbody>
+      <tr><td>Backend</td><td>Java 25, Spring Boot 4.1</td></tr>
+      <tr><td>Database</td><td>PostgreSQL, con 14 migrazioni versionate che costruiscono e aggiornano lo schema in automatico</td></tr>
+      <tr><td>Interfaccia</td><td>React 19, TypeScript, Vite</td></tr>
+      <tr><td>Stampe</td><td>PDF generati dal server con Apache PDFBox</td></tr>
+      <tr><td>Documentazione API</td><td>OpenAPI / Swagger, consultabile dal browser</td></tr>
+      <tr><td>Codice sorgente</td><td>Repository git aziendale</td></tr>
+    </tbody>
+  </table></div>
+  <p>Sono previsti tre ambienti separati (sviluppo, test, produzione), configurati con variabili d'ambiente. Dettagli tecnici nel <a href="../README.md">README del progetto</a> e nel <a href="progettazione/progetto-tecnico-erp.md">progetto tecnico</a>.</p>
+</section>
+
+<!-- 12 -->
+<section id="qualita">
+  <div class="kicker">12 · Qualità e affidabilità</div>
+  <h2>Regole garantite su tre livelli</h2>
+  <p>L'interfaccia guida l'utente, il server applica le regole a ogni richiesta, il database rifiuta comunque le modifiche vietate. Un errore nell'interfaccia o un intervento tecnico diretto non possono alterare un documento emesso o un movimento registrato.</p>
+  <h3>Regole protette dal database</h3>
+  <ul>
+    <li>Movimenti di magazzino immutabili: si correggono solo con storni collegati.</li>
+    <li>Distinte rilasciate, ordini di produzione confermati, DDT e fatture emessi non modificabili.</li>
+    <li>Saldi e costo medio aggiornati nella stessa operazione del movimento, con blocco dei saldi durante gli scarichi.</li>
+    <li>Numerazioni senza buchi e in ordine cronologico per DDT e fatture.</li>
+    <li>Dati di aziende diverse mai collegabili tra loro.</li>
+  </ul>
+  <h3>Test automatici</h3>
+  <p>A ogni intervento si eseguono:</p>
+  <ul>
+    <li><strong>91 test</strong> del backend, che riproducono anche gli esercizi della dispensa sulla distinta base (pala da neve, hamburger, auto con optional);</li>
+    <li><strong>5 batterie di prove dal vivo</strong> sul sistema acceso, oltre 200 verifiche su fondamenta, vendite, stampe, correzioni e distinta avanzata (<a href="../tests/api/README.md">tests/api</a>);</li>
+    <li>prove automatiche dell'interfaccia sulle schermate principali.</li>
+  </ul>
+  <h3>Errori comprensibili</h3>
+  <p>Ogni errore restituisce un messaggio in italiano che dice cosa fare e un codice stabile (per esempio <code>GIACENZA_INSUFFICIENTE</code>), utile all'assistenza e ai programmi collegati.</p>
+  <h3>Documentazione</h3>
+  <ul>
+    <li><a href="manuale/README.md">Manuale d'uso</a> in 13 capitoli, uno per modulo: concetti, procedure passo passo, regole e messaggi del programma, domande frequenti. Ogni modifica visibile alle schermate aggiorna il capitolo nello stesso intervento.</li>
+    <li><a href="progettazione/README.md">Documentazione di progettazione</a>: analisi della situazione attuale, analisi dei gap, progetto tecnico, domande aperte, allineamento alla dispensa sulla distinta base.</li>
+    <li>API documentate e consultabili con Swagger.</li>
+  </ul>
+</section>
+
+<!-- 13 -->
+<section id="limiti">
+  <div class="kicker">13 · Limiti attuali e prossimi passi</div>
+  <h2>Cosa manca per l'uso quotidiano in azienda</h2>
+  <p>SGA copre già il ciclo dall'offerta alla liquidazione IVA. Per l'uso quotidiano in un'azienda reale mancano soprattutto gli acquisti strutturati, l'invio automatico allo SDI e l'installazione di produzione con i backup.</p>
+  <div class="table"><table>
+    <thead><tr><th>Area</th><th>Limite attuale</th><th>Soluzione prevista</th></tr></thead>
+    <tbody>
+      <tr><td>Fatturazione elettronica</td><td>Il file XML si carica a mano sul portale; le fatture verso la Pubblica Amministrazione non sono gestite</td><td>Connettore verso un intermediario accreditato e ricezione automatica degli esiti</td></tr>
+      <tr><td>Acquisti</td><td>Niente ordini ai fornitori né ricevimento merce; le fatture dei fornitori si registrano a mano</td><td>Ordini fornitore, ricevimenti che caricano il magazzino, import delle fatture XML passive</td></tr>
+      <tr><td>Vendite</td><td>Niente listini né sconti a cascata</td><td>Listini con validità, sconti per cliente e articolo</td></tr>
+      <tr><td>Incassi e pagamenti</td><td>Niente scadenzario, RiBa, SDD o bonifici SEPA</td><td>Scadenzari clienti e fornitori, distinte bancarie, solleciti</td></tr>
+      <tr><td>Pianificazione</td><td>Il piano dei fabbisogni è a quantità, senza date; niente Gantt né calendari</td><td>MRP a periodi e pianificazione con calendari</td></tr>
+      <tr><td>Tracciabilità</td><td>Niente lotti e matricole</td><td>Lotti e matricole, obbligatori in alcuni settori</td></tr>
+      <tr><td>Contabilità</td><td>Partita doppia semplificata: niente bilancio d'esercizio, cespiti o ratei</td><td>Da valutare l'integrazione con il software del commercialista</td></tr>
+      <tr><td>Installazione</td><td>Gira in ambiente di sviluppo; mancano installazione con container e backup automatici</td><td>Container Docker, backup giornaliero con ripristino provato</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Piano di lavoro</h3>
+  <p>Il <a href="progettazione/progetto-tecnico-erp.md">progetto tecnico</a> (capitolo 18) prevede dieci tappe. Le fondamenta di magazzino e produzione e la distinta base avanzata, realizzate il 25 e 26/11/2026, coprono gran parte delle tappe M1–M3.</p>
+  <div class="table"><table>
+    <thead><tr><th>Tappa</th><th>Contenuto</th><th>Stato</th></tr></thead>
+    <tbody>
+      <tr><td>M0 Basi del lavoro</td><td>Repository git, approvazione delle decisioni, test d'integrazione</td><td class="partial">In corso: repository attivo, decisioni da approvare</td></tr>
+      <tr><td>M1 Fondamenta</td><td>Unità di misura e conversioni, licenze per azienda, ruoli</td><td class="ok">In gran parte fatta</td></tr>
+      <tr><td>M2 Distinta e motori</td><td>Stati delle distinte, fantasmi, politica di costo</td><td class="ok">In gran parte fatta, con le funzioni della dispensa</td></tr>
+      <tr><td>M3 Magazzino e produzione</td><td>Registro immutabile, saldi, impegni, costo medio, ordini di produzione</td><td class="ok">In gran parte fatta; mancano lotti e matricole</td></tr>
+      <tr><td>M4 Simulazione</td><td>Scenari e confronto tra alternative</td><td class="todo">Da fare</td></tr>
+      <tr><td>M5 Acquisti</td><td>Ordini fornitore, ricevimenti, import delle fatture passive</td><td class="todo">Da fare</td></tr>
+      <tr><td>M6 Vendite complete</td><td>Listini, sconti, margini, resi</td><td class="todo">Da fare</td></tr>
+      <tr><td>M7 Pianificazione</td><td>Attività, calendari, Gantt</td><td class="todo">Da fare</td></tr>
+      <tr><td>M8 Costi avanzati</td><td>Costi standard per periodo, scostamenti</td><td class="todo">Da fare</td></tr>
+      <tr><td>M9 Rilascio</td><td>Docker, backup, SDI con intermediario, cliente pilota</td><td class="todo">Da fare</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Decisioni che servono dal PM o dalla direzione</h3>
+  <ul>
+    <li>Approvare le 16 decisioni di progetto (D01–D16) del progetto tecnico.</li>
+    <li><strong>Q01</strong>: esiste un altro gestionale da integrare o migrare, oppure SGA è l'unico percorso?</li>
+    <li><strong>Q05</strong>: le attività amministrative già pianificate (SDI, incassi, RiBa) vanno avanti in parallelo o sono sospese?</li>
+    <li><strong>Q02 e Q03</strong>: settori dei primi clienti ed eventuale cliente pilota con dati reali da importare.</li>
+    <li><strong>Q04 e Q06</strong>: come si vende (pacchetti, moduli, canone) e dove si installa (presso il cliente o in cloud).</li>
+    <li>Scelta dell'intermediario SDI (Aruba, InfoCert o altro).</li>
+  </ul>
+  <p>L'elenco completo delle 26 domande aperte, con chi deve rispondere e cosa cambia, è in <a href="progettazione/04-domande-aperte.md">04-domande-aperte.md</a>.</p>
+</section>
+
+<!-- 14 -->
+<section id="demo">
+  <div class="kicker">14 · Percorso di demo</div>
+  <h2>Tutto il ciclo in circa 20 minuti</h2>
+  <p>Sui dati dell'azienda demo (un tavolo in faggio con i suoi componenti). Si entra con l'utente <code>amministratore</code>; gli utenti demo hanno la password <code>SgaDemo2026</code> (solo ambiente di sviluppo). Per avviare il programma vedi il <a href="../README.md">README del progetto</a>.</p>
+  <div class="table"><table>
+    <thead><tr><th>Passo</th><th>Dove</th><th>Cosa mostrare</th><th>Messaggio</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Produzione → Distinta base, PF-TAVOLO</td><td>Schede Struttura e ciclo, Esplosione, Costi, Tempi; il "dove usato" dalla scheda di un componente in Articoli</td><td>Sappiamo quanto costa e quanto tempo richiede ogni prodotto</td></tr>
+      <tr><td>2</td><td>Distinta base → Configuratore</td><td>Scelta delle opzioni, materiali ricalcolati, vincolo che blocca una combinazione impossibile</td><td>Prodotti su misura senza un codice per ogni variante</td></tr>
+      <tr><td>3</td><td>Produzione → Piano fabbisogni</td><td>50 tavoli: lordo, netto, quantità da ordinare arrotondate al lotto</td><td>Cosa comprare, calcolato dalla distinta</td></tr>
+      <tr><td>4</td><td>Produzione → Ordini di produzione</td><td>Bozza (impegna i componenti), poi Conferma produzione</td><td>Produzione e magazzino sempre allineati</td></tr>
+      <tr><td>5</td><td>Magazzino → Controllo magazzino</td><td>Giacenze, disponibile, sotto scorta; Storna su un movimento</td><td>Nessun dato si perde o si altera</td></tr>
+      <tr><td>6</td><td>Vendite → Offerte, Ordini clienti, DDT</td><td>Offerta accettata → ordine → Crea DDT → Emetti DDT → Fattura DDT; pulsante Stampa</td><td>Dal preventivo alla fattura senza ridigitare</td></tr>
+      <tr><td>7</td><td>Vendite → Fatturazione elettronica</td><td>Emetti fattura, Vedi XML; la scrittura in Prima nota e Contabilità</td><td>La contabilità si fa da sola</td></tr>
+      <tr><td>8</td><td>Amministrazione → Contabilità</td><td>Bilancio di verifica e Liquidazione IVA</td><td>Chiusura del cerchio</td></tr>
+      <tr><td>9</td><td>Esci e rientra</td><td>Con <code>commerciale</code> o <code>lettura</code> cambiano menu e pulsanti; con <code>amministrazione</code> il selettore in alto a destra passa a seconda-azienda (in sola lettura)</td><td>Sicurezza e multi-azienda</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note warn">Passo 2: i dati demo contengono solo il tavolo base, che non ha opzioni, quindi la scheda Configuratore non compare. Per mostrarlo va aggiunto ai dati demo un prodotto configurabile, per esempio il tavolo con piano in faggio o rovere, prolunga facoltativa e larghezza a scelta.</div>
+</section>
+
+<footer>Ultimo aggiornamento: 27 novembre 2026</footer>
+</main>
+</body>
+</html>

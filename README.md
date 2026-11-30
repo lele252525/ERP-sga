@@ -7,6 +7,10 @@ Il **manuale d'uso** per chi lavora con il gestionale è in [docs/manuale/](docs
 capitolo per modulo. Ogni modulo nuovo ha il suo capitolo e ogni modifica visibile all'utente si riporta
 nel capitolo corrispondente, nello stesso lavoro.
 
+La **presentazione del prodotto** per chi deve valutare il gestionale (moduli, punti di forza,
+architettura, limiti, prossimi passi e percorso di demo) è in
+[docs/presentazione-sga.html](docs/presentazione-sga.html): si apre con il browser.
+
 ```
 SGA -nuovo/
 ├── docs/       manuale d'uso per gli utenti (un capitolo per modulo)
@@ -112,6 +116,15 @@ Articoli, clienti/fornitori e **anagrafica dei processi** (lavorazioni): codice,
 processo interno a **costo orario** oppure **esterno** (terzista) a **costo per pezzo**. Un processo usato
 in un ciclo non si elimina: si disattiva.
 
+**Categorie degli articoli** (`/api/categorie-articoli`, V14): albero per azienda di **macro
+categorie** (livello 1) e categorie, fino a 5 livelli. `GET` restituisce l'albero con il numero di
+articoli diretti e di tutto il ramo, `GET /elenco` l'elenco piatto con il percorso (per le tendine).
+Una categoria non va sotto se stessa né sotto una sua sottocategoria (controllo anche con trigger nel
+database); spostandola si sposta il ramo; sotto un ramo disattivato non si aggiungono categorie né si
+assegnano articoli; si elimina solo se vuota. L'articolo ha `categoriaId` (con `categoriaPercorso`,
+`macroCategoriaId`, `macroCategoria` in lettura); `GET /api/articoli?categoriaId=` filtra tutto il ramo,
+`senzaCategoria=true` gli articoli da classificare.
+
 **Unità di misura** (`/api/unita-misura`): elenco per azienda (15 unità preparate alla creazione) con
 dimensione e decimali; conversioni generali tra unità della stessa dimensione
 (`/api/unita-misura/conversioni`, es. 1 KG = 1000 G) e conversioni proprie dell'articolo
@@ -146,6 +159,11 @@ Allineata alla dispensa *La distinta base* (V13, dettaglio in
   `/eliminazione/{articoloId}` (componenti esclusivi), `/duplicati`, `/piano-fabbisogni` (lordo e netto di
   più prodotti, arrotondato al lotto di riordino);
 - articolo: `famiglia`, `leadTimeGiorni`, `lottoRiordino`, `fornitoreId`; fasi con `attrezzature`.
+
+Categorie degli articoli nella distinta (V14): `GET /api/distinte-base?categoriaId=&senzaCategoria=`
+filtra l'elenco per ramo; righe, nodi dell'esplosione, riepilogo e piano dei fabbisogni riportano la
+categoria; `GET /{id}/costi` ha `categorie`, il costo dei materiali per macro categoria (con
+percentuale e dettaglio per categoria, i materiali senza categoria in una voce finale).
 
 ### Ordini di produzione
 `/api/produzione`: **bozza** dalla versione rilasciata della distinta (copia dei componenti, numerazione

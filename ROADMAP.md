@@ -27,6 +27,10 @@ Per ogni attività: **B** = backend, **DB** = database, **F** = frontend.
 > distinta per opzioni con configuratore, vincoli e parametri, fantasmi, codici fittizi e distinte di
 > pianificazione, low-level code, esplosione riepilogativa, implosione multilivello, analisi di eliminazione,
 > distinte uguali, piano dei fabbisogni lordo e netto, lead time. Schermate fatte lo stesso giorno (pagina Piano fabbisogni).
+>
+> **27/11/2026 — Categorie degli articoli ad albero** (migrazione V14): macro categorie e categorie fino a 5 livelli,
+> categoria sull'articolo, filtri per ramo su articoli e distinte, categoria su righe, esplosione, riepilogo e piano,
+> costo dei materiali per categoria. Schermate fatte lo stesso giorno (pagina Categorie articoli).
 
 ---
 
